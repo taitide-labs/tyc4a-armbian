@@ -150,6 +150,20 @@ systemctl mask fake-hwclock-load.service fake-hwclock.service 2>/dev/null || tru
 #    Base edition (BUILD_DESKTOP=no) keeps stock Armbian first-boot (root/1234).
 # ------------------------------------------------------------------------------
 if [ "${BUILD_DESKTOP}" = "yes" ]; then
+	log "Switching Debian and Armbian APT sources to Tsinghua TUNA mirror..."
+	if [ -f /etc/apt/sources.list.d/debian.sources ]; then
+		sed -i -E \
+			-e 's#https?://deb\.debian\.org/debian/?#https://mirrors.tuna.tsinghua.edu.cn/debian#g' \
+			-e 's#https?://security\.debian\.org(/debian-security)?/?#https://mirrors.tuna.tsinghua.edu.cn/debian-security#g' \
+			/etc/apt/sources.list.d/debian.sources
+	fi
+	if [ -f /etc/apt/sources.list.d/armbian.sources ]; then
+		sed -i -E \
+			-e 's#https?://(apt|beta)\.armbian\.com/?#https://mirrors.tuna.tsinghua.edu.cn/armbian#g' \
+			/etc/apt/sources.list.d/armbian.sources
+	fi
+	apt-get update
+
 	log "Configuring zh_CN.UTF-8 / en_US.UTF-8 locales and Asia/Shanghai timezone..."
 	command -v locale-gen >/dev/null 2>&1 || apt-get install -y --no-install-recommends locales
 	sed -i -E 's/^#[[:space:]]*(zh_CN\.UTF-8[[:space:]]+UTF-8)/\1/; s/^#[[:space:]]*(en_US\.UTF-8[[:space:]]+UTF-8)/\1/' /etc/locale.gen
@@ -180,15 +194,25 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 		fonts-noto-cjk \
 		fonts-noto-color-emoji
 
-	log "Configuring dconf defaults (IBus libpinyin + bottom Dash-to-Dock)..."
+	log "Configuring system-wide dconf desktop defaults..."
 	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
+	rm -f /etc/dconf/db/local.d/01-tyc4a-input
 	cat > /etc/dconf/profile/user <<'EOF'
 user-db:user
 system-db:local
 EOF
-	cat > /etc/dconf/db/local.d/01-tyc4a-input <<'EOF'
+	cat > /etc/dconf/db/local.d/01-tyc4a-desktop <<'EOF'
 [org/gnome/desktop/input-sources]
 sources=[('ibus', 'libpinyin'), ('xkb', 'us')]
+
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+
+[org/gnome/desktop/interface]
+show-battery-percentage=true
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
 
 [org/gnome/shell]
 enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com']
@@ -196,8 +220,9 @@ enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubunt
 [org/gnome/shell/extensions/dash-to-dock]
 dock-position='BOTTOM'
 dock-fixed=true
+click-action='minimize'
 EOF
-	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-input
+	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-desktop
 	dconf update
 
 	# Remove Armbian's managed/recommended Chromium policies so Chromium runs
