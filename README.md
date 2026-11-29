@@ -8,7 +8,7 @@
 | :--- | :--- | :--- |
 | SoC | 瑞芯微 RK3568B2（四核 Cortex-A55） | 标准 `rk3568` 设备树与主线 U-Boot `v2026.01`（分段写入 `idbloader.img` 与 `u-boot.itb`） |
 | 内存 | 4GB LPDDR4X（`RS1G32LO4D2BDS-53BT`） | 双通道 CS=2，使用 `rk3568_ddr_1560MHz_v1.18.bin` |
-| 存储 | 32GB eMMC 5.1 | `sdhci@fe310000`（HS200） |
+| 存储 | 32GB eMMC 5.1 | `sdhci@fe310000` |
 | 显示 | 京东方 14 英寸 1080P eDP（`NV140FHM-N43`）与 HDMI | `edp@fe0c0000` 与 PWM 背光控制（`brightnessctl`） |
 | GPU | Mali-G52 | 启用开源 `Panfrost` 驱动与 Mesa OpenGL ES 3.1 / OpenGL 3.1 |
 | VPU | Rockchip MPP / RGA / IEP | 启用硬件编解码（`rkvdec`/`rkvenc`/`vdpu`/`vepu`）与标准 udev `uaccess` 权限 |
@@ -81,9 +81,9 @@ tyc4a-armbian/
 
 桌面版默认预置以下体验（不含冗余办公套件）：
 
-- **中文与时区**：默认系统语言 `zh_CN.UTF-8`（同时生成 `en_US.UTF-8`），默认时区 `Asia/Shanghai`，预装 `fonts-noto-cjk` 与 `fonts-noto-color-emoji`。
-- **桌面与浏览器**：完整安装 `gnome-core`（含标准 Debian Recommends 权限与系统组件）以及 Chromium 中文版（`chromium` + `chromium-l10n`），首次进入桌面提供 `gnome-initial-setup` 引导。
-- **中文输入法**：集成 IBus 智能拼音（`ibus-libpinyin`），并通过系统级 dconf 默认配置 `[('ibus', 'libpinyin'), ('xkb', 'us')]`，开箱即可切换中英文输入。
+- **中文、时区与软件源**：默认系统语言 `zh_CN.UTF-8`（同步写入 `/etc/locale.conf`，同时生成 `en_US.UTF-8`），默认时区 `Asia/Shanghai`，预装 `fonts-noto-cjk` 与 `fonts-noto-color-emoji`；Debian 与 Armbian 软件源默认配置为清华 TUNA 镜像。
+- **桌面与浏览器**：完整安装 `gnome-core`、`gnome-shell-extension-dashtodock` 以及纯净 Chromium 中文版（`chromium` + `chromium-l10n`，移除 Armbian 托管书签策略与默认主页覆盖）。
+- **首次引导与桌面默认交互**：禁用 `armbian-firstrun-gui`，首次开机由 GDM3 直接启动原生中文 `gnome-initial-setup`；通过系统级 dconf 预设 IBus 智能拼音（`ibus-libpinyin`）、底部常驻 Dock（点击已打开图标最小化/恢复）、窗口最小化/最大化/关闭按钮、触控板轻点与顶部栏电量百分比，所有配置不绑定具体用户。
 
 > 如需本地开发自动注入 SSH 公钥与 Wi-Fi（`local/secrets/`），须显式传入 `--local-secrets`；正常公开发行构建保持 `--clean-release`（默认）即可。
 
