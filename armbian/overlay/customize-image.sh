@@ -236,7 +236,7 @@ EOF
 	log "Switching desktop first-boot wizard to native GDM3 + gnome-initial-setup..."
 	systemctl disable armbian-firstrun-gui.service 2>/dev/null || true
 	rm -f /root/.not_logged_in_yet
-	systemctl enable gdm3.service
+	ln -sf /usr/lib/systemd/system/gdm3.service /etc/systemd/system/display-manager.service
 	systemctl set-default graphical.target
 fi
 
