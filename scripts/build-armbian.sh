@@ -94,10 +94,18 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		--release)
+			if [[ $# -lt 2 || -z "${2:-}" ]]; then
+				echo "ERROR: --release requires a release name." >&2
+				exit 1
+			fi
 			RELEASE="$2"
 			shift 2
 			;;
 		--vm)
+			if [[ $# -lt 2 || -z "${2:-}" ]]; then
+				echo "ERROR: --vm requires a VM name." >&2
+				exit 1
+			fi
 			ORB_VM="$2"
 			shift 2
 			;;
@@ -213,7 +221,7 @@ if [[ -d \"\${VM_REPO_ROOT}/firmware\" ]]; then
 fi
 
 # 6. Optional gitignored local secrets (opt-in only; clean release builds never bundle secrets)
-rm -f \"\${UP}/overlay/.local-wifi.env\" \"\${UP}/overlay/.local-ssh.pub\"
+rm -rf \"\${UP}/overlay/.local-wifi.env\" \"\${UP}/overlay/.local-ssh.pub\" \"\${UP}/overlay/ssh\"
 if [[ \"${INCLUDE_LOCAL_SECRETS}\" == \"yes\" ]]; then
 	if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" ]]; then
 		install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" \"\${UP}/overlay/.local-wifi.env\"

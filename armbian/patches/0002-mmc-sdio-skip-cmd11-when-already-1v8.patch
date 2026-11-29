@@ -14,8 +14,8 @@ configure SDR104 cleanly.
 
 Signed-off-by: taitide-labs <noreply@taitide-labs.local>
 ---
- drivers/mmc/core/sdio.c | 8 +++++++-
- 1 file changed, 7 insertions(+), 1 deletion(-)
+ drivers/mmc/core/sdio.c | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/mmc/core/sdio.c b/drivers/mmc/core/sdio.c
 --- a/drivers/mmc/core/sdio.c

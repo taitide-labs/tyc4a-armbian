@@ -37,6 +37,8 @@ log "Installing Mesa/Panfrost, audio, brightness, and board utility packages..."
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y --no-install-recommends \
+	-o Dpkg::Options::="--force-confdef" \
+	-o Dpkg::Options::="--force-confold" \
 	i2c-tools \
 	usbutils \
 	rfkill \
@@ -57,7 +59,8 @@ apt-get install -y --no-install-recommends \
 	libgles2 \
 	mesa-utils
 
-if ls /usr/lib/aarch64-linux-gnu/dri/*panfrost* /usr/lib/aarch64-linux-gnu/dri/*rockchip* >/dev/null 2>&1; then
+if compgen -G "/usr/lib/aarch64-linux-gnu/dri/*panfrost*" >/dev/null || \
+   compgen -G "/usr/lib/aarch64-linux-gnu/dri/*rockchip*" >/dev/null; then
 	log "Verified Mesa Panfrost/Rockchip DRI drivers present."
 else
 	log "WARNING: Panfrost/Rockchip DRI driver files not found in /usr/lib/aarch64-linux-gnu/dri/"
@@ -186,6 +189,7 @@ EOF
 [org/gnome/desktop/input-sources]
 sources=[('ibus', 'libpinyin'), ('xkb', 'us')]
 EOF
+	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-input
 	dconf update
 fi
 
@@ -271,7 +275,7 @@ EOF
 				fi
 			fi
 			if [ -n "${WIFI_DNS}" ]; then
-				echo "dns=${WIFI_DNS};"
+				echo "dns=${WIFI_DNS%;};"
 			fi
 			cat <<EOF
 

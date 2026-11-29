@@ -3,6 +3,8 @@
 # and bind it to the dwc3 UDC. Opt-in: exits cleanly if /root/usbdisk.img does
 # not exist so it never interferes with normal Type-C OTG / USB Ethernet use.
 
+set -eu
+
 IMG=/root/usbdisk.img
 G=/sys/kernel/config/usb_gadget/g1
 
@@ -16,7 +18,11 @@ for cand in fcc00000.dwc3 fcc00000.usb; do
 	fi
 done
 if [ -z "$UDC" ]; then
-	UDC=$(ls /sys/class/udc/ 2>/dev/null | head -n 1)
+	for d in /sys/class/udc/*; do
+		[ -e "$d" ] || continue
+		UDC="${d##*/}"
+		break
+	done
 fi
 [ -n "$UDC" ] || exit 0
 
@@ -44,11 +50,11 @@ if [ ! -d "$G" ]; then
 	echo 500 > "$G/configs/b.1/MaxPower"
 	mkdir -p "$G/configs/b.1/strings/0x409"
 	echo "MSC" > "$G/configs/b.1/strings/0x409/configuration"
-	ln -sf "$G/functions/mass_storage.0" "$G/configs/b.1"
+	[ -L "$G/configs/b.1/mass_storage.0" ] || ln -s "$G/functions/mass_storage.0" "$G/configs/b.1/mass_storage.0"
 fi
 
 # Bind only if UDC is not already bound
-if [ ! -e "$G/UDC" ] || [ -z "$(cat "$G/UDC" 2>/dev/null)" ]; then
+if [ ! -e "$G/UDC" ] || [ -z "$(cat "$G/UDC" 2>/dev/null || true)" ]; then
 	echo "$UDC" > "$G/UDC" 2>/dev/null || true
 fi
 exit 0

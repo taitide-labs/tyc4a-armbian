@@ -11,3 +11,6 @@
 armbian/build/
 armbian/output/
 armbian/cache/
+
+# rkdeveloptool runtime logs
+/log/

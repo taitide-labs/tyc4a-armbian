@@ -1,6 +1,6 @@
 [Unit]
 Description=TYC4A one-time RK809 speaker default (Playback Path = SPK)
-After=sound.target
+After=sound.target alsa-restore.service
 ConditionPathExists=!/var/lib/tyc4a/.audio-init-done
 
 [Service]

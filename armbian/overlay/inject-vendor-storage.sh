@@ -170,6 +170,10 @@ if [ "${IN_PLACE}" -eq 1 ]; then
 		echo "ERROR: refusing to modify file inside local/device-backup/: ${INPUT_IMG}" >&2
 		exit 1
 	fi
+	if [ -n "${RECOVERY_CANON}" ] && [[ "${INPUT_CANON}" == "${RECOVERY_CANON}"/* ]]; then
+		echo "ERROR: refusing to modify file inside recovery/ directory: ${INPUT_IMG}" >&2
+		exit 1
+	fi
 	if [[ "${INPUT_IMG}" == *.bin ]]; then
 		echo "ERROR: refusing to modify .bin file in place: ${INPUT_IMG}" >&2
 		exit 1
