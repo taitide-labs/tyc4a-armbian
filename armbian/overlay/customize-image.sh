@@ -171,6 +171,7 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 		-o Dpkg::Options::="--force-confdef" \
 		-o Dpkg::Options::="--force-confold" \
 		gnome-core \
+		gnome-shell-extension-dashtodock \
 		chromium \
 		chromium-l10n \
 		gnome-initial-setup \
@@ -179,7 +180,7 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 		fonts-noto-cjk \
 		fonts-noto-color-emoji
 
-	log "Configuring dconf default input sources (IBus libpinyin + US)..."
+	log "Configuring dconf defaults (IBus libpinyin + bottom Dash-to-Dock)..."
 	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
 	cat > /etc/dconf/profile/user <<'EOF'
 user-db:user
@@ -188,6 +189,13 @@ EOF
 	cat > /etc/dconf/db/local.d/01-tyc4a-input <<'EOF'
 [org/gnome/desktop/input-sources]
 sources=[('ibus', 'libpinyin'), ('xkb', 'us')]
+
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubuntu.com']
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+dock-fixed=true
 EOF
 	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-input
 	dconf update
