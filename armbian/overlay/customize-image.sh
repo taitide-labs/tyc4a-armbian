@@ -156,7 +156,7 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 	grep -qxF 'zh_CN.UTF-8 UTF-8' /etc/locale.gen || printf 'zh_CN.UTF-8 UTF-8\n' >> /etc/locale.gen
 	grep -qxF 'en_US.UTF-8 UTF-8' /etc/locale.gen || printf 'en_US.UTF-8 UTF-8\n' >> /etc/locale.gen
 	locale-gen
-	printf 'LANG=zh_CN.UTF-8\n' > /etc/default/locale
+	update-locale LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LC_MESSAGES=zh_CN.UTF-8
 
 	ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 	printf 'Asia/Shanghai\n' > /etc/timezone
@@ -191,6 +191,20 @@ sources=[('ibus', 'libpinyin'), ('xkb', 'us')]
 EOF
 	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-input
 	dconf update
+
+	# Remove Armbian's managed/recommended Chromium policies so Chromium runs
+	# stock without the "Managed by your organization" banner or forced homepage.
+	log "Removing Armbian Chromium managed/recommended policies..."
+	rm -f /etc/chromium/policies/managed/armbian.json \
+		/etc/chromium/policies/recommended/armbian.json
+
+	# Use native GNOME Initial Setup (via GDM3) instead of Armbian's minimal
+	# pre-GDM firstrun wizard so first boot has full GNOME cursor/Chinese UX.
+	log "Switching desktop first-boot wizard to native GDM3 + gnome-initial-setup..."
+	systemctl disable armbian-firstrun-gui.service 2>/dev/null || true
+	rm -f /root/.not_logged_in_yet
+	systemctl enable gdm3.service
+	systemctl set-default graphical.target
 fi
 
 # ------------------------------------------------------------------------------
