@@ -10,15 +10,17 @@
 armbian/overlay/customize-image.sh       -->  userpatches/customize-image.sh
 armbian/overlay/rootfs/                  -->  userpatches/overlay/rootfs/
 firmware/                                -->  userpatches/overlay/firmware/
-local/secrets/.local-wifi.env (可选)     -->  userpatches/overlay/.local-wifi.env (mode 600)
-local/secrets/.local-ssh.pub  (可选)     -->  userpatches/overlay/.local-ssh.pub  (mode 600)
+local/secrets/.local-wifi.env (仅 --local-secrets)  -->  userpatches/overlay/.local-wifi.env (mode 600)
+local/secrets/.local-ssh.pub  (仅 --local-secrets)  -->  userpatches/overlay/.local-ssh.pub  (mode 600)
 ```
 
 在 Armbian 构建 chroot 环境中，`userpatches/overlay/` 挂载于 `/tmp/overlay`，`customize-image.sh` 接收 `$RELEASE $LINUXFAMILY $BOARD $BUILD_DESKTOP` 参数执行根文件系统定制。
 
 ## 2. 镜像定制内容
 
-[customize-image.sh](customize-image.sh) 为基础镜像及所有桌面版（如 GNOME 桌面版）统一提供以下底层硬件适配与调优：
+[customize-image.sh](customize-image.sh) 为双版本构建提供以下适配：
+
+### 基础版（`BUILD_DESKTOP=no`）
 
 1. **图形、媒体权限与系统工具**：安装 Debian 13（`trixie`）Mesa Panfrost DRI 驱动（`libgl1-mesa-dri`、`libegl-mesa0`、`libglx-mesa0`、`libgbm1`、`libgles2`、`mesa-utils`），以及 `i2c-tools`、`usbutils`、`rfkill`、`bluez`、`wpasupplicant`、`brightnessctl`；安装 `/etc/udev/rules.d/60-media.rules` 为 `/dev/mpp_service`、`/dev/rga` 与 `dma_heap` 赋予 `video` 组 `0660` 权限与 `uaccess` 访问标签。
 2. **无线固件**：将 `firmware/rtw88/` 与 `firmware/rtl_bt/` 安装至 `/lib/firmware/`（`0644`），蓝牙由 `serdev` 自动加载 `hci_uart`。
@@ -32,8 +34,16 @@ local/secrets/.local-ssh.pub  (可选)     -->  userpatches/overlay/.local-ssh.p
    - 将 `/etc/default/armbian-zram-config` 中的 `ZRAM_PERCENTAGE` 设为 `100`（约 3.8 GiB，其余沿用 Armbian 默认配置）。
    - 屏蔽 `fake-hwclock-load.service` 与 `fake-hwclock.service`，使用板载硬件时钟 `rk808-rtc`。
 6. **首次引导与可选本地配置**：
-   - 默认构建沿用 Armbian 标准首次引导流程（`root` / `1234`），不预置任何 SSH 密钥或 Wi-Fi 配置。
-   - 如本地构建需要在 `local/secrets/` 放置 `.local-ssh.pub` 或 `.local-wifi.env`，`build-armbian.sh` 会以 `0600` 权限同步供 `customize-image.sh` 注入。
+   - 保留 Armbian 标准首次引导流程（`root` / `1234`）；公开发行构建默认不读取、不打包 `local/secrets/`。
+   - 仅在传入 `--local-secrets`（或 `INCLUDE_LOCAL_SECRETS=yes`）时，将 `local/secrets/.local-ssh.pub` 与 `.local-wifi.env` 以 `0600` 权限同步注入开发测试镜像。
+
+### GNOME 48 中文桌面版（`BUILD_DESKTOP=yes`）
+
+在基础版之上执行以下桌面定制：
+
+1. **中文环境与时区**：生成 `zh_CN.UTF-8` 与 `en_US.UTF-8` locale，设置 `/etc/default/locale` 为 `LANG=zh_CN.UTF-8`，将系统时区设为 `Asia/Shanghai`。
+2. **GNOME 48 与 Chromium**：使用 `--install-recommends` 同批安装 `gnome-core`、`chromium`、`chromium-l10n`、`gnome-initial-setup`、`ibus-libpinyin`、`fonts-noto-cjk`、`fonts-noto-color-emoji`（由 `chromium` 满足浏览器推荐依赖，不安装 `firefox-esr` 与办公套件）。
+3. **默认输入法**：写入 `/etc/dconf/profile/user` 与 `/etc/dconf/db/local.d/01-tyc4a-input` 并执行 `dconf update`，将 `org.gnome.desktop.input-sources` 的 `sources` 设为 `[('ibus', 'libpinyin'), ('xkb', 'us')]`，开箱即用 IBus 智能拼音。
 
 ## 3. 可选工具：注入 Vendor Storage
 

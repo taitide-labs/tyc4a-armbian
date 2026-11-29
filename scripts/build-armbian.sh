@@ -17,7 +17,8 @@ RELEASE="${RELEASE:-trixie}"
 BUILD_MINIMAL="${BUILD_MINIMAL:-no}"
 BUILD_DESKTOP="${BUILD_DESKTOP:-no}"
 DESKTOP_ENVIRONMENT="${DESKTOP_ENVIRONMENT:-}"
-DESKTOP_ENVIRONMENT_CONFIG_NAME="${DESKTOP_ENVIRONMENT_CONFIG_NAME:-config_base}"
+DESKTOP_TIER="${DESKTOP_TIER:-}"
+INCLUDE_LOCAL_SECRETS="${INCLUDE_LOCAL_SECRETS:-no}"
 KERNEL_CONFIGURE="${KERNEL_CONFIGURE:-no}"
 KERNEL_GIT="${KERNEL_GIT:-shallow}"
 COMPRESS_OUTPUTIMAGE="${COMPRESS_OUTPUTIMAGE:-sha,img,zst}"
@@ -35,15 +36,18 @@ Options:
   --dry-run             Sync repo assets and print the ./compile.sh command without running
   --kernel-only         Build only the kernel package (./compile.sh kernel)
   --uboot-only          Build only the U-Boot package (./compile.sh uboot)
-  --desktop [ENV]       Enable desktop build (default ENV: kde-plasma)
+  --desktop [ENV]       Enable desktop build (default ENV: gnome)
   --minimal             Build minimal CLI image (BUILD_MINIMAL=yes)
+  --local-secrets       Opt in to bundling local/secrets/.local-{ssh.pub,wifi.env}
+  --clean-release       Force-exclude local/secrets/ (default)
   --release REL         Debian/Ubuntu release (default: trixie)
   --vm NAME             OrbStack VM name (default: tyc4a-build)
   -h, --help            Show this help message
 
 Environment overrides:
   ORB_VM, ARMBIAN_DIR, RELEASE, BUILD_MINIMAL, BUILD_DESKTOP,
-  DESKTOP_ENVIRONMENT, KERNEL_CONFIGURE, COMPRESS_OUTPUTIMAGE
+  DESKTOP_ENVIRONMENT, DESKTOP_TIER, INCLUDE_LOCAL_SECRETS,
+  KERNEL_CONFIGURE, COMPRESS_OUTPUTIMAGE
 EOF
 }
 
@@ -72,13 +76,21 @@ while [[ $# -gt 0 ]]; do
 				DESKTOP_ENVIRONMENT="$2"
 				shift 2
 			else
-				DESKTOP_ENVIRONMENT="${DESKTOP_ENVIRONMENT:-kde-plasma}"
+				DESKTOP_ENVIRONMENT="${DESKTOP_ENVIRONMENT:-gnome}"
 				shift
 			fi
 			;;
 		--minimal)
 			BUILD_MINIMAL="yes"
 			BUILD_DESKTOP="no"
+			shift
+			;;
+		--local-secrets)
+			INCLUDE_LOCAL_SECRETS="yes"
+			shift
+			;;
+		--clean-release)
+			INCLUDE_LOCAL_SECRETS="no"
 			shift
 			;;
 		--release)
@@ -200,13 +212,15 @@ if [[ -d \"\${VM_REPO_ROOT}/firmware\" ]]; then
 	rsync -a --delete \"\${VM_REPO_ROOT}/firmware/\" \"\${UP}/overlay/firmware/\"
 fi
 
-# 6. Optional gitignored local secrets (never print contents)
+# 6. Optional gitignored local secrets (opt-in only; clean release builds never bundle secrets)
 rm -f \"\${UP}/overlay/.local-wifi.env\" \"\${UP}/overlay/.local-ssh.pub\"
-if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" ]]; then
-	install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" \"\${UP}/overlay/.local-wifi.env\"
-fi
-if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-ssh.pub\" ]]; then
-	install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-ssh.pub\" \"\${UP}/overlay/.local-ssh.pub\"
+if [[ \"${INCLUDE_LOCAL_SECRETS}\" == \"yes\" ]]; then
+	if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" ]]; then
+		install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" \"\${UP}/overlay/.local-wifi.env\"
+	fi
+	if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-ssh.pub\" ]]; then
+		install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-ssh.pub\" \"\${UP}/overlay/.local-ssh.pub\"
+	fi
 fi
 
 echo \"Synced userpatches summary:\"
@@ -234,7 +248,7 @@ COMPILE_CMD=(
 if [[ "${BUILD_DESKTOP}" == "yes" && -n "${DESKTOP_ENVIRONMENT}" ]]; then
 	COMPILE_CMD+=(
 		"DESKTOP_ENVIRONMENT=${DESKTOP_ENVIRONMENT}"
-		"DESKTOP_ENVIRONMENT_CONFIG_NAME=${DESKTOP_ENVIRONMENT_CONFIG_NAME}"
+		"DESKTOP_TIER=${DESKTOP_TIER:-minimal}"
 	)
 fi
 

@@ -143,7 +143,51 @@ systemctl disable fake-hwclock.service 2>/dev/null || true
 systemctl mask fake-hwclock-load.service fake-hwclock.service 2>/dev/null || true
 
 # ------------------------------------------------------------------------------
-# 5. Optional local-only provisioning hooks (when synced from local/secrets/)
+# 5. GNOME 48 Chinese Desktop edition (only when BUILD_DESKTOP=yes)
+#    Base edition (BUILD_DESKTOP=no) keeps stock Armbian first-boot (root/1234).
+# ------------------------------------------------------------------------------
+if [ "${BUILD_DESKTOP}" = "yes" ]; then
+	log "Configuring zh_CN.UTF-8 / en_US.UTF-8 locales and Asia/Shanghai timezone..."
+	command -v locale-gen >/dev/null 2>&1 || apt-get install -y --no-install-recommends locales
+	sed -i -E 's/^#[[:space:]]*(zh_CN\.UTF-8[[:space:]]+UTF-8)/\1/; s/^#[[:space:]]*(en_US\.UTF-8[[:space:]]+UTF-8)/\1/' /etc/locale.gen
+	grep -qxF 'zh_CN.UTF-8 UTF-8' /etc/locale.gen || printf 'zh_CN.UTF-8 UTF-8\n' >> /etc/locale.gen
+	grep -qxF 'en_US.UTF-8 UTF-8' /etc/locale.gen || printf 'en_US.UTF-8 UTF-8\n' >> /etc/locale.gen
+	locale-gen
+	printf 'LANG=zh_CN.UTF-8\n' > /etc/default/locale
+
+	ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+	printf 'Asia/Shanghai\n' > /etc/timezone
+	dpkg-reconfigure -f noninteractive tzdata
+
+	# Override Armbian's 71-armbian-no-recommends so gnome-core installs its
+	# normal Debian Recommends; keep chromium alongside gnome-core so it
+	# satisfies the browser Recommend without pulling firefox-esr.
+	log "Installing GNOME 48 desktop, Chromium, IBus Pinyin, and Noto CJK/Emoji fonts..."
+	apt-get install -y -o APT::Install-Recommends=true \
+		gnome-core \
+		chromium \
+		chromium-l10n \
+		gnome-initial-setup \
+		ibus-libpinyin \
+		dconf-cli \
+		fonts-noto-cjk \
+		fonts-noto-color-emoji
+
+	log "Configuring dconf default input sources (IBus libpinyin + US)..."
+	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
+	cat > /etc/dconf/profile/user <<'EOF'
+user-db:user
+system-db:local
+EOF
+	cat > /etc/dconf/db/local.d/01-tyc4a-input <<'EOF'
+[org/gnome/desktop/input-sources]
+sources=[('ibus', 'libpinyin'), ('xkb', 'us')]
+EOF
+	dconf update
+fi
+
+# ------------------------------------------------------------------------------
+# 6. Optional local-only provisioning hooks (when synced from local/secrets/)
 #    Public builds without local/secrets/ use stock Armbian first-boot (root/1234).
 # ------------------------------------------------------------------------------
 if [ -f "${OVERLAY_DIR}/.local-ssh.pub" ] || [ -f "${OVERLAY_DIR}/ssh/authorized_keys" ]; then
@@ -294,7 +338,7 @@ EOF
 fi
 
 # ------------------------------------------------------------------------------
-# 6. Enable systemd services (keep usbdisk-gadget.service opt-in/disabled)
+# 7. Enable systemd services (keep usbdisk-gadget.service opt-in/disabled)
 # ------------------------------------------------------------------------------
 log "Enabling TYC4A systemd services..."
 systemctl enable charge-led.service
@@ -304,7 +348,7 @@ systemctl enable ssh.service || systemctl enable sshd.service || true
 systemctl disable usbdisk-gadget.service 2>/dev/null || true
 
 # ------------------------------------------------------------------------------
-# 7. Cleanup
+# 8. Cleanup
 # ------------------------------------------------------------------------------
 apt-get clean
 log "TYC4A image customization complete."

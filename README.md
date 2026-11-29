@@ -11,10 +11,27 @@
 | 存储 | 32GB eMMC 5.1 | `sdhci@fe310000`（HS200） |
 | 显示 | 京东方 14 英寸 1080P eDP（`NV140FHM-N43`）与 HDMI | `edp@fe0c0000` 与 PWM 背光控制（`brightnessctl`） |
 | GPU | Mali-G52 | 启用开源 `Panfrost` 驱动与 Mesa OpenGL ES 3.1 / OpenGL 3.1 |
-| Type-C 与充电 | `HUSB311BLA`（`5-004e`）与 `SC8886S`（`5-006b`） | 单 Type-C 口同时承担 PD 供电与 OTG 数据，附带电源角色修正与充电指示灯守护 |
+| VPU | Rockchip MPP / RGA / IEP | 启用硬件编解码（`rkvdec`/`rkvenc`/`vdpu`/`vepu`）与标准 udev `uaccess` 权限 |
+| Type-C 与充电 | `HUSB311BLA`（`5-004e`）与 `SC8886S`（`5-006b`） | 单 Type-C 口同时承担 20V PD 供电与 OTG 数据，附带事件驱动充电指示灯守护 |
 | 电源与时钟 | `RK809-5`（`0-0020`）与 `CW2015`（`5-0062`） | 支持电量计电池曲线与板载 `rk808-rtc` 硬件时钟 |
-| 音频 | `RK809-5` 编解码器 | PipeWire + ALSA，首次启动自动将默认输出路径设为内置扬声器（`SPK`） |
-| 无线与蓝牙 | `RTL8822CS`（SDIO Wi-Fi 与 UART 蓝牙） | 固件位于 [firmware/](firmware/) |
+| 音频 | `RK809-5` 编解码器 | PipeWire + ALSA，首次启动自动将默认输出路径设为内置扬声器（`SPK`），通过 UCM2 Jack 检测隐藏未接入的 HDMI 输出 |
+| 无线与蓝牙 | `RTL8822CS`（SDIO Wi-Fi 与 UART 蓝牙） | Wi-Fi 运行于 1.8V SDR104，固件位于 [firmware/](firmware/) |
+
+## 相对上游的新增与修复
+
+本工程严格基于官方 `armbian/build`（`rk35xx` / `vendor` 6.1 内核）与 Debian 13（`trixie`）构建，仅针对 TYC4A 硬件添加以下最小化增量与根因修复：
+
+- **板级配置与引导**（[tyc4a.conf](armbian/board/tyc4a.conf)）：使用主线 U-Boot `v2026.01`，分段写入 `idbloader.img` 与 `u-boot.itb`，自动保护 eMMC `LBA 7168` Vendor Storage 区域。
+- **设备树适配**（[rk3568-tyc4a.dts](armbian/dts/rk3568-tyc4a.dts)）：
+  - VOP2 将 eDP/HDMI 硬件光标窗口分配至支持线性格式的 `ESMART0`/`ESMART1`，使 Wayland/Mutter 原生启用硬件光标；
+  - 补全 `HUSB311` 与 `u2phy0_otg` 的标准 OF graph 连接；
+  - 为固定 1.8V 的 `VCCIO4` Wi-Fi SDIO 总线配置 `vqmmc-supply` 与 `sd-uhs-sdr104`；
+  - 启用 `IEP` 硬件图像处理单元，移除冗余的裸 `bt-sco` 声卡，并将 `hdmi_sound` 切换为支持 HPD Jack 检测的 `rockchip,hdmi`。
+- **内核配置增量**（[tyc4a-vendor-6.1.fragment](armbian/kernel-config/tyc4a-vendor-6.1.fragment)）：仅声明 12 项与上游默认不同的配置，启用 `Panfrost` 与默认 `schedutil` 调频策略，禁用闭源 Mali 与板卡不存在的 `RK817` 充放电驱动。
+- **上游风格内核补丁**（[armbian/patches/](armbian/patches/)）：
+  - `0001-Bluetooth-hci_h5-disable-runtime-wakeup-for-rtl8822cs.patch`：禁用 `RTL8822CS` 在 6 秒空闲后触发的 `serdev` 运行时休眠；
+  - `0002-mmc-sdio-skip-cmd11-when-already-1v8.patch`：信号轨固定 1.8V 时跳过冗余 `CMD11` 电压切换，稳定进入 SDIO SDR104。
+- **最小化覆盖层**（[armbian/overlay/](armbian/overlay/)）：无线固件、VPU/DMA-BUF 标准 udev 规则（`60-media.rules`）、HDMI UCM2 配置（`rockchip-hdmi0`）、事件驱动充电灯守护与首次启动扬声器初始化。
 
 ## 目录结构
 
@@ -25,19 +42,20 @@ tyc4a-armbian/
 │   ├── board/tyc4a.conf       # Armbian 板级配置与 U-Boot 定义
 │   ├── dts/rk3568-tyc4a.dts   # RK3568B2 板级设备树
 │   ├── kernel-config/         # vendor 6.1 内核配置片段
+│   ├── patches/               # vendor 6.1 内核补丁
 │   └── overlay/               # 镜像定制脚本、rootfs 覆盖层与可选 Vendor Storage 注入工具
 ├── firmware/                  # RTL8822CS Wi-Fi（rtw88）与蓝牙（rtl_bt）固件
 ├── recovery/                  # 通用 Maskrom 引导 Loader
 └── scripts/                   # 构建入口与 rkdeveloptool 安装脚本
 ```
 
-`local/` 目录已加入 `.gitignore`，用于存放本机备份或可选本地构建配置，不纳入版本控制。
+`local/` 目录已加入 `.gitignore`，用于存放本机备份或可选本地构建配置，不纳入版本控制；公开发行构建默认不注入 `local/secrets/` 中的任何私钥或 Wi-Fi 凭据。
 
 ## 构建镜像
 
 [build-armbian.sh](scripts/build-armbian.sh) 通过 macOS 上的 OrbStack Linux 虚拟机（Ubuntu 24.04 ARM64）将板级配置与固件同步至上游 `armbian/build/userpatches/` 并执行构建。
 
-### 1. 构建基础镜像
+### 1. 基础镜像（无桌面）
 
 默认命令构建不含桌面环境的基础镜像：
 
@@ -48,20 +66,26 @@ tyc4a-armbian/
 基础镜像已集成完整的硬件驱动、外设固件与系统调优：
 
 - **图形与基础工具**：Mesa Panfrost DRI 驱动、`RTL8822CS` 固件、`brightnessctl`、`i2c-tools`、`bluez`。
-- **单 Type-C 电源与角色管理**：`charge-led.service`（维护充电指示灯与 `SC8886S` 输入/充电电流）与 `typec-rebind.service`（纠正 `HUSB311` 启动时的角色误判）。
-- **音频栈**：`pipewire`、`wireplumber`、`pipewire-pulse`、`pipewire-alsa`、`alsa-utils`，以及在首次启动时将 `RK809` 默认路径设为 `SPK` 的 `tyc4a-audio-init.service`。
-- **4GB 内存与时钟调优**：ZRAM 配置为 100% 物理内存容量（约 3.8 GiB，`lzo-rle` 压缩、`vm.swappiness=120`、`vm.page-cluster=0`），屏蔽 `fake-hwclock` 以使用硬件 `rk808-rtc`。
-- **首次启动配置**：保留 Armbian 标准初始化流程（默认账户 `root` / `1234`），支持通过 `armbian-config`、`nmtui` 或热插拔 USB 网卡进行初始化。
+- **单 Type-C 与电源守护**：基于 uevent 监听的 `charge-led.service`（维护充电指示灯）。
+- **音频栈**：`pipewire`、`wireplumber`、`pipewire-pulse`、`pipewire-alsa`、`alsa-utils`、`alsa-ucm-conf`，以及首次启动将 `RK809` 默认路径设为 `SPK` 的 `tyc4a-audio-init.service`。
+- **4GB 内存与时钟调优**：ZRAM 配置为 100% 物理内存容量（约 3.8 GiB），屏蔽 `fake-hwclock` 以使用硬件 `rk808-rtc`。
+- **首次启动配置**：保留 Armbian 标准初始化流程（默认账户 `root` / `1234`），支持通过串口、SSH 或外接网卡完成初始化。
 
-### 2. 构建桌面版
+### 2. GNOME 48 中文桌面版
 
-如需在基础镜像之上直接打包桌面环境（例如 GNOME 桌面版），传入 `--desktop` 参数：
+传入 `--desktop`（默认即 `gnome`）或显式指定 `--desktop gnome`，在基础镜像之上打包 Debian 13 GNOME 48 中文桌面：
 
 ```bash
 ./scripts/build-armbian.sh --desktop gnome
 ```
 
-也可先刷入基础镜像，进入系统后再按需安装桌面软件包。
+桌面版默认预置以下体验（不含冗余办公套件）：
+
+- **中文与时区**：默认系统语言 `zh_CN.UTF-8`（同时生成 `en_US.UTF-8`），默认时区 `Asia/Shanghai`，预装 `fonts-noto-cjk` 与 `fonts-noto-color-emoji`。
+- **桌面与浏览器**：完整安装 `gnome-core`（含标准 Debian Recommends 权限与系统组件）以及 Chromium 中文版（`chromium` + `chromium-l10n`），首次进入桌面提供 `gnome-initial-setup` 引导。
+- **中文输入法**：集成 IBus 智能拼音（`ibus-libpinyin`），并通过系统级 dconf 默认配置 `[('ibus', 'libpinyin'), ('xkb', 'us')]`，开箱即可切换中英文输入。
+
+> 如需本地开发自动注入 SSH 公钥与 Wi-Fi（`local/secrets/`），须显式传入 `--local-secrets`；正常公开发行构建保持 `--clean-release`（默认）即可。
 
 ## 刷机指南
 
