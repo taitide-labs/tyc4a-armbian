@@ -46,7 +46,7 @@ tyc4a-armbian/
 │   └── overlay/               # 镜像定制脚本、rootfs 覆盖层与可选 Vendor Storage 注入工具
 ├── firmware/                  # RTL8822CS Wi-Fi（rtw88）与蓝牙（rtl_bt）固件
 ├── recovery/                  # 通用 Maskrom 引导 Loader
-└── scripts/                   # 构建入口与 rkdeveloptool 安装脚本
+└── scripts/                   # 构建入口、免拆机进 Maskrom 与 rkdeveloptool 安装脚本
 ```
 
 `local/` 目录已加入 `.gitignore`，用于存放本机备份或可选本地构建配置，不纳入版本控制；公开发行构建默认不注入 `local/secrets/` 中的任何私钥或 Wi-Fi 凭据。
@@ -114,7 +114,13 @@ tyc4a-armbian/
 
 ### 3. 通过 Maskrom 写入 eMMC
 
-将构建输出的镜像解压后，让设备进入 Maskrom 模式并使用 [tyc4a-rk3568-maskrom-loader.bin](recovery/tyc4a-rk3568-maskrom-loader.bin) 写入整盘镜像：
+若设备当前已运行 Linux 且通过支持数据传输的 Type-C 线连接宿主机，可使用 [enter-maskrom.sh](scripts/enter-maskrom.sh) 免拆机进入 Maskrom（会清零 eMMC `LBA 64` 引导头并重启，刷入新镜像前无法回到旧系统）：
+
+```bash
+./scripts/enter-maskrom.sh [ssh-host]
+```
+
+设备进入 Maskrom 模式后，将构建输出的镜像解压并使用 [tyc4a-rk3568-maskrom-loader.bin](recovery/tyc4a-rk3568-maskrom-loader.bin) 写入整盘镜像：
 
 ```bash
 rkdeveloptool ld
