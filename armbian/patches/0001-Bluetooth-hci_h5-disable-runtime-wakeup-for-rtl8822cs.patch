@@ -17,7 +17,6 @@ Signed-off-by: taitide-labs <noreply@taitide-labs.local>
  1 file changed, 1 insertion(+)
 
 diff --git a/drivers/bluetooth/hci_h5.c b/drivers/bluetooth/hci_h5.c
-index 123456789abc..abcdef012345 100644
 --- a/drivers/bluetooth/hci_h5.c
 +++ b/drivers/bluetooth/hci_h5.c
 @@ -1071,6 +1071,7 @@ static struct h5_vnd rtl_vnd = {

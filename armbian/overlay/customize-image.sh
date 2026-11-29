@@ -120,11 +120,11 @@ install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/udev/rules.d/60-media.rules" "
 
 log "Installing ALSA UCM2 profile for rockchip-hdmi0 jack detection..."
 install -Dm644 -o root -g root \
-	"${ROOTFS_SRC}/usr/share/alsa/ucm2/conf.d/rk-hdmi-sound/rk-hdmi-sound.conf" \
-	"/usr/share/alsa/ucm2/conf.d/rk-hdmi-sound/rk-hdmi-sound.conf"
+	"${ROOTFS_SRC}/usr/share/alsa/ucm2/conf.d/rockchip-hdmi0/rockchip-hdmi0.conf" \
+	"/usr/share/alsa/ucm2/conf.d/rockchip-hdmi0/rockchip-hdmi0.conf"
 install -Dm644 -o root -g root \
-	"${ROOTFS_SRC}/usr/share/alsa/ucm2/Rockchip/rk-hdmi-sound/HiFi.conf" \
-	"/usr/share/alsa/ucm2/Rockchip/rk-hdmi-sound/HiFi.conf"
+	"${ROOTFS_SRC}/usr/share/alsa/ucm2/Rockchip/rockchip-hdmi0/HiFi.conf" \
+	"/usr/share/alsa/ucm2/Rockchip/rockchip-hdmi0/HiFi.conf"
 
 # ------------------------------------------------------------------------------
 # 4. ZRAM 100% RAM (~3.8G on 4GB device) + hardware RTC clock setup
@@ -152,9 +152,9 @@ if [ -f "${OVERLAY_DIR}/.local-ssh.pub" ] || [ -f "${OVERLAY_DIR}/ssh/authorized
 	touch /root/.ssh/authorized_keys
 	for keyfile in "${OVERLAY_DIR}/.local-ssh.pub" "${OVERLAY_DIR}/ssh/authorized_keys"; do
 		[ -f "${keyfile}" ] || continue
-		while IFS= read -r key; do
+		while IFS= read -r key || [ -n "${key}" ]; do
 			[ -n "${key}" ] || continue
-			grep -Fq "${key}" /root/.ssh/authorized_keys || echo "${key}" >> /root/.ssh/authorized_keys
+			grep -Fqx "${key}" /root/.ssh/authorized_keys || printf '%s\n' "${key}" >> /root/.ssh/authorized_keys
 		done < "${keyfile}"
 	done
 	chmod 600 /root/.ssh/authorized_keys
@@ -213,8 +213,12 @@ EOF
 				fi
 			else
 				echo "method=auto"
-				[ "${WIFI_IGNORE_AUTO_ROUTES}" = "true" ] && echo "ignore-auto-routes=true"
-				[ "${WIFI_IGNORE_AUTO_DNS}" = "true" ] && echo "ignore-auto-dns=true"
+				if [ "${WIFI_IGNORE_AUTO_ROUTES}" = "true" ]; then
+					echo "ignore-auto-routes=true"
+				fi
+				if [ "${WIFI_IGNORE_AUTO_DNS}" = "true" ]; then
+					echo "ignore-auto-dns=true"
+				fi
 				if [ -n "${WIFI_GATEWAY}" ]; then
 					echo "route1=0.0.0.0/0,${WIFI_GATEWAY},600"
 				fi
@@ -250,8 +254,12 @@ EOF
 					echo "      dhcp4: true"
 					if [ "${WIFI_IGNORE_AUTO_ROUTES}" = "true" ] || [ "${WIFI_IGNORE_AUTO_DNS}" = "true" ]; then
 						echo "      dhcp4-overrides:"
-						[ "${WIFI_IGNORE_AUTO_ROUTES}" = "true" ] && echo "        use-routes: false"
-						[ "${WIFI_IGNORE_AUTO_DNS}" = "true" ] && echo "        use-dns: false"
+						if [ "${WIFI_IGNORE_AUTO_ROUTES}" = "true" ]; then
+							echo "        use-routes: false"
+						fi
+						if [ "${WIFI_IGNORE_AUTO_DNS}" = "true" ]; then
+							echo "        use-dns: false"
+						fi
 					fi
 				fi
 				if [ "${WIFI_IPV6}" = "disabled" ]; then

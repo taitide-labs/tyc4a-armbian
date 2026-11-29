@@ -16,6 +16,7 @@
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/pinctrl/rockchip.h>
 #include <dt-bindings/pwm/pwm.h>
+#include <dt-bindings/usb/pd.h>
 #include "rk3568.dtsi"
 
 / {
@@ -26,6 +27,7 @@
 		stdout-path = "serial2:1500000n8";
 	};
 
+	/* UART2 console (uart2m1_xfer) reuses SDMMC0 pins; both sdmmc0 and uart2 stay disabled */
 	fiq_debugger: fiq-debugger {
 		compatible = "rockchip,fiq-debugger";
 		rockchip,serial-id = <2>;
@@ -35,7 +37,6 @@
 		interrupts = <GIC_SPI 252 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&uart2m1_xfer>;
-		status = "okay";
 	};
 
 	adc_keys: adc-keys {
@@ -115,7 +116,6 @@
 
 	panel_edp: panel-edp {
 		compatible = "simple-panel";
-		status = "okay";
 		backlight = <&backlight_edp>;
 		enable-gpios = <&gpio0 RK_PC4 GPIO_ACTIVE_HIGH>;
 		pinctrl-names = "default";
@@ -197,6 +197,8 @@
 		};
 	};
 
+	/delete-node/ hdmi-sound;
+
 	hdmi_sound: hdmi-sound {
 		compatible = "rockchip,hdmi";
 		rockchip,mclk-fs = <128>;
@@ -211,7 +213,6 @@
 		simple-audio-card,format = "i2s";
 		simple-audio-card,name = "rockchip,rk809-codec";
 		simple-audio-card,mclk-fs = <256>;
-		status = "okay";
 
 		simple-audio-card,cpu {
 			sound-dai = <&i2s1_8ch>;
@@ -312,8 +313,11 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&wifi_host_wake_irq>;
 		WIFI,host_wake_irq = <&gpio2 RK_PB2 GPIO_ACTIVE_HIGH>;
-		status = "okay";
 	};
+};
+
+&combphy1_usq {
+	status = "okay";
 };
 
 &cpu0 {
@@ -337,8 +341,8 @@
 };
 
 &edp {
-	status = "okay";
 	force-hpd;
+	status = "okay";
 
 	ports {
 		port@1 {
@@ -351,15 +355,11 @@
 	};
 };
 
-&edp_phy {
+&edp_in_vp1 {
 	status = "okay";
 };
 
-&edp_in_vp0 {
-	status = "disabled";
-};
-
-&edp_in_vp1 {
+&edp_phy {
 	status = "okay";
 };
 
@@ -375,7 +375,6 @@
 };
 
 &hdmi {
-	status = "okay";
 	rockchip,phy-table =
 		<92812500  0x8009 0x0000 0x0270>,
 		<165000000 0x800b 0x0000 0x026d>,
@@ -383,37 +382,15 @@
 		<297000000 0x800b 0x0000 0x01ad>,
 		<594000000 0x8029 0x0000 0x0088>,
 		<000000000 0x0000 0x0000 0x0000>;
+	status = "okay";
 };
 
 &hdmi_in_vp0 {
 	status = "okay";
 };
 
-&hdmi_in_vp1 {
-	status = "disabled";
-};
-
 &i2c0 {
 	status = "okay";
-
-	vdd_cpu: syr837@40 {
-		compatible = "silergy,syr827";
-		reg = <0x40>;
-		vin-supply = <&vcc3v3_sys>;
-		regulator-compatible = "fan53555-reg";
-		regulator-name = "vdd_cpu";
-		regulator-min-microvolt = <712500>;
-		regulator-max-microvolt = <1390000>;
-		regulator-init-microvolt = <900000>;
-		regulator-ramp-delay = <2300>;
-		fcs,suspend-voltage-selector = <1>;
-		regulator-always-on;
-		regulator-boot-on;
-
-		regulator-state-mem {
-			regulator-off-in-suspend;
-		};
-	};
 
 	rk809: pmic@20 {
 		compatible = "rockchip,rk809";
@@ -443,10 +420,6 @@
 		vcc7-supply = <&vcc3v3_sys>;
 		vcc8-supply = <&vcc3v3_sys>;
 		vcc9-supply = <&vcc3v3_sys>;
-
-		pwrkey {
-			status = "okay";
-		};
 
 		pinctrl_rk8xx: pinctrl_rk8xx {
 			gpio-controller;
@@ -689,47 +662,31 @@
 			spk-volume = <13>;
 			capture-volume = <20>;
 			use-ext-amplifier;
-			status = "okay";
+		};
+	};
+
+	vdd_cpu: syr837@40 {
+		compatible = "silergy,syr827";
+		reg = <0x40>;
+		vin-supply = <&vcc3v3_sys>;
+		regulator-compatible = "fan53555-reg";
+		regulator-name = "vdd_cpu";
+		regulator-min-microvolt = <712500>;
+		regulator-max-microvolt = <1390000>;
+		regulator-init-microvolt = <900000>;
+		regulator-ramp-delay = <2300>;
+		fcs,suspend-voltage-selector = <1>;
+		regulator-always-on;
+		regulator-boot-on;
+
+		regulator-state-mem {
+			regulator-off-in-suspend;
 		};
 	};
 };
 
 &i2c5 {
 	status = "okay";
-	pinctrl-names = "default";
-	pinctrl-0 = <&i2c5m0_xfer>;
-
-	sc8886: sc8886@6b {
-		compatible = "southchip,sc8886";
-		reg = <0x6b>;
-		extcon = <&usb2phy0>;
-		ti,usb-charger-detection = <&usbc0>;
-		interrupt-parent = <&gpio1>;
-		interrupts = <RK_PD4 IRQ_TYPE_LEVEL_LOW>;
-		otg-mode-en-gpios = <&gpio1 RK_PD3 GPIO_ACTIVE_HIGH>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&sc8886_irq &sc8886_otg_en>;
-		ti,charge-current = <2500000>;
-		ti,max-input-voltage = <20000000>;
-		ti,max-input-current = <5000000>;
-		ti,max-charge-voltage = <8400000>;
-		ti,input-current = <3000000>;
-		ti,input-current-sdp = <3000000>;
-		ti,input-current-dcp = <3000000>;
-		ti,input-current-cdp = <3000000>;
-		ti,minimum-sys-voltage = <6144000>;
-		ti,otg-voltage = <5000000>;
-		ti,otg-current = <3000000>;
-		pd-charge-only = <0>;
-		status = "okay";
-
-		regulators {
-			vbus5v0_typec1: vbus5v0-typec1 {
-				regulator-compatible = "otg-vbus";
-				regulator-name = "vbus5v0_typec1";
-			};
-		};
-	};
 
 	usbc0: husb311@4e {
 		compatible = "hynetek,husb311";
@@ -739,7 +696,6 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&usbc0_int>;
 		vbus-supply = <&vbus5v0_typec1>;
-		status = "okay";
 
 		ports {
 			#address-cells = <1>;
@@ -761,9 +717,12 @@
 			power-role = "dual";
 			try-power-role = "sink";
 			op-sink-microwatt = <1000000>;
-			/* Fixed PDOs: 5V/3A, 9V/3A, 12V/3A, 15V/3A, 20V/2.5A */
-			sink-pdos = <0x0401912c 0x0402d12c 0x0403c12c 0x0404b12c 0x040640fa>;
-			source-pdos = <0x0401912c>;
+			sink-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM)
+				     PDO_FIXED(9000, 3000, PDO_FIXED_USB_COMM)
+				     PDO_FIXED(12000, 3000, PDO_FIXED_USB_COMM)
+				     PDO_FIXED(15000, 3000, PDO_FIXED_USB_COMM)
+				     PDO_FIXED(20000, 2500, PDO_FIXED_USB_COMM)>;
+			source-pdos = <PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM)>;
 
 			ports {
 				#address-cells = <1>;
@@ -798,7 +757,37 @@
 		power-supplies = <&sc8886>;
 		io-channels = <&saradc 3>;
 		io-channel-names = "bat_ntc";
-		status = "okay";
+	};
+
+	sc8886: sc8886@6b {
+		compatible = "southchip,sc8886";
+		reg = <0x6b>;
+		extcon = <&usb2phy0>;
+		ti,usb-charger-detection = <&usbc0>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PD4 IRQ_TYPE_LEVEL_LOW>;
+		otg-mode-en-gpios = <&gpio1 RK_PD3 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sc8886_irq &sc8886_otg_en>;
+		ti,charge-current = <2500000>;
+		ti,max-input-voltage = <20000000>;
+		ti,max-input-current = <5000000>;
+		ti,max-charge-voltage = <8400000>;
+		ti,input-current = <3000000>;
+		ti,input-current-sdp = <3000000>;
+		ti,input-current-dcp = <3000000>;
+		ti,input-current-cdp = <3000000>;
+		ti,minimum-sys-voltage = <6144000>;
+		ti,otg-voltage = <5000000>;
+		ti,otg-current = <3000000>;
+		pd-charge-only = <0>;
+
+		regulators {
+			vbus5v0_typec1: vbus5v0-typec1 {
+				regulator-compatible = "otg-vbus";
+				regulator-name = "vbus5v0_typec1";
+			};
+		};
 	};
 };
 
@@ -834,7 +823,6 @@
 };
 
 &pmu_io_domains {
-	status = "okay";
 	pmuio1-supply = <&vcc3v3_pmu>;
 	pmuio2-supply = <&vcc3v3_pmu>;
 	vccio1-supply = <&vccio_acodec>;
@@ -844,6 +832,7 @@
 	vccio5-supply = <&vcc_3v3>;
 	vccio6-supply = <&vcc_1v8>;
 	vccio7-supply = <&vcc_3v3>;
+	status = "okay";
 };
 
 &pwm4 {
@@ -880,13 +869,13 @@
 };
 
 &route_edp {
-	status = "okay";
 	connect = <&vp1_out_edp>;
+	status = "okay";
 };
 
 &route_hdmi {
-	status = "okay";
 	connect = <&vp0_out_hdmi>;
+	status = "okay";
 };
 
 &saradc {
@@ -907,16 +896,10 @@
 	status = "okay";
 };
 
-/* SD card slot pins are repurposed for UART2 console (uart2m1_xfer) */
-&sdmmc0 {
-	status = "disabled";
-};
-
 &sdmmc1 {
 	max-frequency = <200000000>;
 	no-sd;
 	no-mmc;
-	supports-sdio;
 	bus-width = <4>;
 	disable-wp;
 	cap-sd-highspeed;
@@ -932,34 +915,7 @@
 };
 
 &tsadc {
-	rockchip,hw-tshut-mode = <0>;
-	rockchip,hw-tshut-polarity = <0>;
 	status = "okay";
-};
-
-&uart1 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&uart1m0_xfer &uart1m0_ctsn>;
-	status = "okay";
-
-	bluetooth {
-		compatible = "realtek,rtl8822cs-bt";
-		clocks = <&rk809 1>;
-		clock-names = "ext_clock";
-		device-wake-gpios = <&gpio2 RK_PC1 GPIO_ACTIVE_HIGH>;
-		enable-gpios = <&gpio2 RK_PB7 GPIO_ACTIVE_HIGH>;
-		host-wake-gpios = <&gpio2 RK_PC0 GPIO_ACTIVE_HIGH>;
-		max-speed = <3000000>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&uart1m0_rtsn>;
-		vbat-supply = <&vcc_3v3>;
-		vddio-supply = <&vcc_1v8>;
-		status = "okay";
-	};
-};
-
-&uart2 {
-	status = "disabled";
 };
 
 &u2phy0_host {
@@ -986,6 +942,26 @@
 &u2phy1_otg {
 	phy-supply = <&vcc5v0_host>;
 	status = "okay";
+};
+
+&uart1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart1m0_xfer &uart1m0_ctsn>;
+	status = "okay";
+
+	bluetooth {
+		compatible = "realtek,rtl8822cs-bt";
+		clocks = <&rk809 1>;
+		clock-names = "ext_clock";
+		device-wake-gpios = <&gpio2 RK_PC1 GPIO_ACTIVE_HIGH>;
+		enable-gpios = <&gpio2 RK_PB7 GPIO_ACTIVE_HIGH>;
+		host-wake-gpios = <&gpio2 RK_PC0 GPIO_ACTIVE_HIGH>;
+		max-speed = <3000000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&uart1m0_rtsn>;
+		vbat-supply = <&vcc_3v3>;
+		vddio-supply = <&vcc_1v8>;
+	};
 };
 
 &usb2phy0 {
@@ -1017,7 +993,6 @@
 };
 
 &usbdrd_dwc3 {
-	dr_mode = "otg";
 	phys = <&u2phy0_otg>;
 	phy-names = "usb2-phy";
 	maximum-speed = "high-speed";
@@ -1029,10 +1004,6 @@
 			remote-endpoint = <&usbc0_role_switch>;
 		};
 	};
-};
-
-&combphy1_usq {
-	status = "okay";
 };
 
 &usbhost30 {

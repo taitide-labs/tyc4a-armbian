@@ -1,11 +1,9 @@
 [Unit]
 Description=TYC4A charge status LED indicator
-After=multi-user.target
 
 [Service]
-Type=simple
 ExecStart=/usr/local/bin/charge-led.sh
-Restart=always
+Restart=on-failure
 RestartSec=5
 
 [Install]
