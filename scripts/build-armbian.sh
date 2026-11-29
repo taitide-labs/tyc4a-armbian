@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Reproducible Armbian build entrypoint for China Telecom TYC4A (RK3568B2).
+# Syncs repository assets under armbian/ and firmware/ into the
+# OrbStack Ubuntu 24.04 ARM64 VM's ~/armbian-build/userpatches/ and invokes
+# upstream ./compile.sh.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+ORB_VM="${ORB_VM:-tyc4a-build}"
+ARMBIAN_DIR="${ARMBIAN_DIR:-~/armbian-build}"
+BOARD="tyc4a"
+BRANCH="vendor"
+RELEASE="${RELEASE:-trixie}"
+BUILD_MINIMAL="${BUILD_MINIMAL:-no}"
+BUILD_DESKTOP="${BUILD_DESKTOP:-no}"
+DESKTOP_ENVIRONMENT="${DESKTOP_ENVIRONMENT:-}"
+DESKTOP_ENVIRONMENT_CONFIG_NAME="${DESKTOP_ENVIRONMENT_CONFIG_NAME:-config_base}"
+KERNEL_CONFIGURE="${KERNEL_CONFIGURE:-no}"
+KERNEL_GIT="${KERNEL_GIT:-shallow}"
+COMPRESS_OUTPUTIMAGE="${COMPRESS_OUTPUTIMAGE:-sha,img,zst}"
+
+MODE="build"
+DRY_RUN="no"
+EXTRA_ARGS=()
+
+usage() {
+	cat <<EOF
+Usage: $(basename "$0") [OPTIONS] [-- EXTRA_COMPILE_SH_ARGS...]
+
+Options:
+  --sync-only           Sync repo assets to VM userpatches/ and exit (no compile.sh)
+  --dry-run             Sync repo assets and print the ./compile.sh command without running
+  --kernel-only         Build only the kernel package (./compile.sh kernel)
+  --uboot-only          Build only the U-Boot package (./compile.sh uboot)
+  --desktop [ENV]       Enable desktop build (default ENV: kde-plasma)
+  --minimal             Build minimal CLI image (BUILD_MINIMAL=yes)
+  --release REL         Debian/Ubuntu release (default: trixie)
+  --vm NAME             OrbStack VM name (default: tyc4a-build)
+  -h, --help            Show this help message
+
+Environment overrides:
+  ORB_VM, ARMBIAN_DIR, RELEASE, BUILD_MINIMAL, BUILD_DESKTOP,
+  DESKTOP_ENVIRONMENT, KERNEL_CONFIGURE, COMPRESS_OUTPUTIMAGE
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		--sync-only)
+			MODE="sync-only"
+			shift
+			;;
+		--dry-run)
+			DRY_RUN="yes"
+			shift
+			;;
+		--kernel-only)
+			MODE="kernel"
+			shift
+			;;
+		--uboot-only)
+			MODE="uboot"
+			shift
+			;;
+		--desktop)
+			BUILD_DESKTOP="yes"
+			BUILD_MINIMAL="no"
+			if [[ $# -ge 2 && "$2" != -* ]]; then
+				DESKTOP_ENVIRONMENT="$2"
+				shift 2
+			else
+				DESKTOP_ENVIRONMENT="${DESKTOP_ENVIRONMENT:-kde-plasma}"
+				shift
+			fi
+			;;
+		--minimal)
+			BUILD_MINIMAL="yes"
+			BUILD_DESKTOP="no"
+			shift
+			;;
+		--release)
+			RELEASE="$2"
+			shift 2
+			;;
+		--vm)
+			ORB_VM="$2"
+			shift 2
+			;;
+		-h|--help)
+			usage
+			exit 0
+			;;
+		--)
+			shift
+			EXTRA_ARGS+=("$@")
+			break
+			;;
+		*)
+			EXTRA_ARGS+=("$1")
+			shift
+			;;
+	esac
+done
+
+if ! command -v orb >/dev/null 2>&1; then
+	echo "ERROR: OrbStack CLI 'orb' not found on PATH." >&2
+	exit 1
+fi
+
+if ! orb list -q | tr -d '\r' | grep -qx "${ORB_VM}"; then
+	echo "ERROR: OrbStack VM '${ORB_VM}' does not exist." >&2
+	echo "Create it with: orb create ubuntu:noble ${ORB_VM} --arch arm64" >&2
+	exit 1
+fi
+
+echo "==> Syncing TYC4A assets into OrbStack VM '${ORB_VM}' (${ARMBIAN_DIR}/userpatches)..."
+
+VM_REPO_ROOT="/mnt/mac${REPO_ROOT}"
+
+orb -m "${ORB_VM}" bash -lc "
+set -euo pipefail
+ARMBIAN_DIR=${ARMBIAN_DIR}
+VM_REPO_ROOT=$(printf '%q' "${VM_REPO_ROOT}")
+UP=\"\${ARMBIAN_DIR}/userpatches\"
+
+if [[ ! -d \"\${ARMBIAN_DIR}\" ]]; then
+	echo \"ERROR: \${ARMBIAN_DIR} not found in VM. Clone https://github.com/armbian/build first.\" >&2
+	exit 1
+fi
+
+if [[ ! -d \"\${VM_REPO_ROOT}\" ]]; then
+	echo \"ERROR: Host repo mount \${VM_REPO_ROOT} not visible inside OrbStack VM.\" >&2
+	exit 1
+fi
+
+mkdir -p \\
+	\"\${UP}/config/boards\" \\
+	\"\${UP}/config/kernel/fragments\" \\
+	\"\${UP}/kernel/rk35xx-vendor-6.1/dt\" \\
+	\"\${UP}/overlay/rootfs\" \\
+	\"\${UP}/overlay/firmware\"
+
+# 1. Board config
+if [[ -f \"\${VM_REPO_ROOT}/armbian/board/tyc4a.conf\" ]]; then
+	install -m 644 \"\${VM_REPO_ROOT}/armbian/board/tyc4a.conf\" \"\${UP}/config/boards/tyc4a.conf\"
+else
+	echo \"ERROR: Missing armbian/board/tyc4a.conf\" >&2
+	exit 1
+fi
+
+# 2. Custom DTS + auto-patching config (auto-copies dt/ and patches arch/arm64/boot/dts/rockchip/Makefile)
+cat > \"\${UP}/kernel/rk35xx-vendor-6.1/0000.patching_config.yaml\" <<'YAML'
+config:
+  name: rk35xx-vendor-6.1-tyc4a
+  kind: kernel
+  type: vendor
+  dts-directories:
+    - { source: \"dt\", target: \"arch/arm64/boot/dts/rockchip\" }
+  auto-patch-dt-makefile:
+    - { directory: \"arch/arm64/boot/dts/rockchip\", config-var: \"CONFIG_ARCH_ROCKCHIP\" }
+YAML
+
+rsync -a --delete --include='*.dts' --include='*.dtsi' --exclude='*' \\
+	\"\${VM_REPO_ROOT}/armbian/dts/\" \"\${UP}/kernel/rk35xx-vendor-6.1/dt/\"
+
+# 3. Optional kernel patches
+find \"\${UP}/kernel/rk35xx-vendor-6.1\" -maxdepth 1 -name '*.patch' -delete
+if compgen -G \"\${VM_REPO_ROOT}/armbian/patches/*.patch\" >/dev/null; then
+	cp -a \"\${VM_REPO_ROOT}/armbian/patches/\"*.patch \"\${UP}/kernel/rk35xx-vendor-6.1/\"
+fi
+
+# 4. Kernel config (full override if linux-rk35xx-vendor.config exists, otherwise fragments)
+rm -f \"\${UP}/config/kernel/linux-rk35xx-vendor.config\"
+rm -f \"\${UP}/config/kernel/fragments/\"*
+if [[ -f \"\${VM_REPO_ROOT}/armbian/kernel-config/linux-rk35xx-vendor.config\" ]]; then
+	install -m 644 \"\${VM_REPO_ROOT}/armbian/kernel-config/linux-rk35xx-vendor.config\" \\
+		\"\${UP}/config/kernel/linux-rk35xx-vendor.config\"
+fi
+for f in \"\${VM_REPO_ROOT}/armbian/kernel-config/\"*.fragment \\
+         \"\${VM_REPO_ROOT}/armbian/kernel-config/\"*.cfg \\
+         \"\${VM_REPO_ROOT}/armbian/kernel-config/\"*.config; do
+	[[ -f \"\${f}\" ]] || continue
+	[[ \"\$(basename \"\${f}\")\" == \"linux-rk35xx-vendor.config\" ]] && continue
+	install -m 644 \"\${f}\" \"\${UP}/config/kernel/fragments/\$(basename \"\${f}\")\"
+done
+
+# 5. Image customization script and overlay payloads
+if [[ -f \"\${VM_REPO_ROOT}/armbian/overlay/customize-image.sh\" ]]; then
+	install -m 755 \"\${VM_REPO_ROOT}/armbian/overlay/customize-image.sh\" \"\${UP}/customize-image.sh\"
+fi
+
+if [[ -d \"\${VM_REPO_ROOT}/armbian/overlay/rootfs\" ]]; then
+	rsync -a --delete \"\${VM_REPO_ROOT}/armbian/overlay/rootfs/\" \"\${UP}/overlay/rootfs/\"
+fi
+
+if [[ -d \"\${VM_REPO_ROOT}/firmware\" ]]; then
+	rsync -a --delete \"\${VM_REPO_ROOT}/firmware/\" \"\${UP}/overlay/firmware/\"
+fi
+
+# 6. Optional gitignored local secrets (never print contents)
+rm -f \"\${UP}/overlay/.local-wifi.env\" \"\${UP}/overlay/.local-ssh.pub\"
+if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" ]]; then
+	install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-wifi.env\" \"\${UP}/overlay/.local-wifi.env\"
+fi
+if [[ -f \"\${VM_REPO_ROOT}/local/secrets/.local-ssh.pub\" ]]; then
+	install -m 600 \"\${VM_REPO_ROOT}/local/secrets/.local-ssh.pub\" \"\${UP}/overlay/.local-ssh.pub\"
+fi
+
+echo \"Synced userpatches summary:\"
+find \"\${UP}\" -maxdepth 4 -not -path '*/.*' | sort
+"
+
+if [[ "${MODE}" == "sync-only" ]]; then
+	echo "==> Sync complete (--sync-only)."
+	exit 0
+fi
+
+COMPILE_CMD=(
+	./compile.sh
+	"${MODE}"
+	"BOARD=${BOARD}"
+	"BRANCH=${BRANCH}"
+	"RELEASE=${RELEASE}"
+	"BUILD_MINIMAL=${BUILD_MINIMAL}"
+	"BUILD_DESKTOP=${BUILD_DESKTOP}"
+	"KERNEL_CONFIGURE=${KERNEL_CONFIGURE}"
+	"KERNEL_GIT=${KERNEL_GIT}"
+	"COMPRESS_OUTPUTIMAGE=${COMPRESS_OUTPUTIMAGE}"
+)
+
+if [[ "${BUILD_DESKTOP}" == "yes" && -n "${DESKTOP_ENVIRONMENT}" ]]; then
+	COMPILE_CMD+=(
+		"DESKTOP_ENVIRONMENT=${DESKTOP_ENVIRONMENT}"
+		"DESKTOP_ENVIRONMENT_CONFIG_NAME=${DESKTOP_ENVIRONMENT_CONFIG_NAME}"
+	)
+fi
+
+if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
+	COMPILE_CMD+=("${EXTRA_ARGS[@]}")
+fi
+
+printf -v COMPILE_CMD_STR '%q ' "${COMPILE_CMD[@]}"
+
+if [[ "${DRY_RUN}" == "yes" ]]; then
+	echo "==> Dry run command (inside ${ORB_VM}:${ARMBIAN_DIR}):"
+	echo "    ${COMPILE_CMD_STR}"
+	exit 0
+fi
+
+echo "==> Running Armbian build in '${ORB_VM}': ${COMPILE_CMD_STR}"
+# Pipe through cat (and close stdin) so OrbStack does not allocate a PTY where `pv -c`
+# can block indefinitely waiting for terminal cursor-position (ESC[6n) replies.
+orb -m "${ORB_VM}" bash -lc "cd ${ARMBIAN_DIR} && ${COMPILE_CMD_STR}" < /dev/null 2>&1 | cat
+
+if [[ "${MODE}" == "build" ]]; then
+	cat <<EOF
+
+==> Build complete! Output images are in ${ORB_VM}:${ARMBIAN_DIR}/output/images/
+==> Optional: If you want to preserve your device's factory Vendor Storage (LBA 7168), inject it before flashing:
+    ./armbian/overlay/inject-vendor-storage.sh --vendor <your-vendor-storage.bin> <path/to/Armbian_*.img> /tmp/tyc4a-armbian-flash.img
+EOF
+fi

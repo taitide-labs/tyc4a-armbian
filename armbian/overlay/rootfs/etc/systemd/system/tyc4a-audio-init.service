@@ -1,0 +1,12 @@
+[Unit]
+Description=TYC4A one-time RK809 speaker default (Playback Path = SPK)
+After=sound.target
+ConditionPathExists=!/var/lib/tyc4a/.audio-init-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/tyc4a-audio-init.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

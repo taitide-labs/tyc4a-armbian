@@ -1,0 +1,12 @@
+[Unit]
+Description=TYC4A USB disk gadget (mass storage, opt-in via /root/usbdisk.img)
+After=multi-user.target
+ConditionPathExists=/root/usbdisk.img
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/usbdisk-gadget.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

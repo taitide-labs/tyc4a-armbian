@@ -1,0 +1,12 @@
+[Unit]
+Description=TYC4A charge LEDs and SC8886S input/charge current guard
+After=multi-user.target systemd-modules-load.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/charge-led.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

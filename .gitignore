@@ -1,0 +1,13 @@
+# Local-only device backups, secrets, reference images, archives, logs, and experiments
+/local/
+
+# Build & temporary artifacts
+*.img
+*.img.zst
+*.deb
+*.tmp
+*.sha
+.DS_Store
+armbian/build/
+armbian/output/
+armbian/cache/
