@@ -48,6 +48,7 @@ apt-get install -y --no-install-recommends \
 	pipewire-pulse \
 	pipewire-alsa \
 	alsa-utils \
+	alsa-ucm-conf \
 	rtkit \
 	libgl1-mesa-dri \
 	libegl-mesa0 \
@@ -116,6 +117,14 @@ done
 
 log "Installing Rockchip VPU/RGA/DMA-BUF udev rules..."
 install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/udev/rules.d/60-media.rules" "/etc/udev/rules.d/60-media.rules"
+
+log "Installing ALSA UCM2 profile for rockchip-hdmi0 jack detection..."
+install -Dm644 -o root -g root \
+	"${ROOTFS_SRC}/usr/share/alsa/ucm2/conf.d/rk-hdmi-sound/rk-hdmi-sound.conf" \
+	"/usr/share/alsa/ucm2/conf.d/rk-hdmi-sound/rk-hdmi-sound.conf"
+install -Dm644 -o root -g root \
+	"${ROOTFS_SRC}/usr/share/alsa/ucm2/Rockchip/rk-hdmi-sound/HiFi.conf" \
+	"/usr/share/alsa/ucm2/Rockchip/rk-hdmi-sound/HiFi.conf"
 
 # ------------------------------------------------------------------------------
 # 4. ZRAM 100% RAM (~3.8G on 4GB device) + hardware RTC clock setup

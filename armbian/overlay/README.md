@@ -23,7 +23,7 @@ local/secrets/.local-ssh.pub  (可选)     -->  userpatches/overlay/.local-ssh.p
 1. **图形、媒体权限与系统工具**：安装 Debian 13（`trixie`）Mesa Panfrost DRI 驱动（`libgl1-mesa-dri`、`libegl-mesa0`、`libglx-mesa0`、`libgbm1`、`libgles2`、`mesa-utils`），以及 `i2c-tools`、`usbutils`、`rfkill`、`bluez`、`wpasupplicant`、`brightnessctl`；安装 `/etc/udev/rules.d/60-media.rules` 为 `/dev/mpp_service`、`/dev/rga`、`media*` 与 `dma_heap` 赋予 `video` 组 `0660` 权限。
 2. **无线固件**：将 `firmware/rtw88/` 与 `firmware/rtl_bt/` 安装至 `/lib/firmware/`（`0644`），蓝牙由 `serdev` 自动加载 `hci_uart`。
 3. **音频栈与 RK809 初始化**：
-   - 安装 `pipewire`、`wireplumber`、`pipewire-pulse`、`pipewire-alsa`、`alsa-utils`、`rtkit`。
+   - 安装 `pipewire`、`wireplumber`、`pipewire-pulse`、`pipewire-alsa`、`alsa-utils`、`alsa-ucm-conf`、`rtkit`，并附带 `rk-hdmi-sound` UCM2 配置以关联 `rockchip-hdmi0 Jack` 热插拔状态（未接显示器时不暴露假 HDMI 输出）。
    - 部署 `tyc4a-audio-init.service`（`/usr/local/bin/tyc4a-audio-init.sh`），在首次启动时动态查找 RK809 声卡，将 `Playback Path` 设为 `SPK` 并将 `DAC` 音量设为安全范围 `242` 后通过 `alsactl store` 保存；完成后写入 `/var/lib/tyc4a/.audio-init-done`，后续启动不再覆盖用户设置。
 4. **单 Type-C 与电源守护**：
    - `charge-led.service`：读取 `bq25700-charger` 与 `cw2015-battery` sysfs 状态驱动三色充电指示灯。

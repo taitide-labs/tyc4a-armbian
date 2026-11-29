@@ -20,7 +20,8 @@ CONFIG_BACKLIGHT_PWM=y
 
 # --- Power & Audio ---
 CONFIG_BATTERY_CW2015=y
-CONFIG_SND_SOC_BT_SCO=y
+# CONFIG_BATTERY_RK817 is not set
+# CONFIG_CHARGER_RK817 is not set
 
 # --- Input (built-in for early boot keys) ---
 CONFIG_KEYBOARD_ADC=y
