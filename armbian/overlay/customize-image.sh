@@ -163,7 +163,10 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 	# normal Debian Recommends; keep chromium alongside gnome-core so it
 	# satisfies the browser Recommend without pulling firefox-esr.
 	log "Installing GNOME 48 desktop, Chromium, IBus Pinyin, and Noto CJK/Emoji fonts..."
-	apt-get install -y -o APT::Install-Recommends=true \
+	apt-get install -y \
+		-o APT::Install-Recommends=true \
+		-o Dpkg::Options::="--force-confdef" \
+		-o Dpkg::Options::="--force-confold" \
 		gnome-core \
 		chromium \
 		chromium-l10n \
