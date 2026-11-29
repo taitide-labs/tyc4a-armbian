@@ -1,0 +1,32 @@
+From: taitide-labs <noreply@taitide-labs.local>
+Subject: [PATCH] Bluetooth: hci_h5: disable runtime wakeup for RTL8822CS
+
+On RTL8822CS UART H5 Bluetooth, serdev runtime autosuspend drops
+device-wake GPIO and UART hardware flow control after 6 seconds idle
+(SUSPEND_TIMEOUT_MS), after which the controller fails to wake cleanly
+within HCI_CMD_TIMEOUT and subsequent HCI commands fail with -110 tx
+timeouts.
+
+Mark h5_data_rtl8822cs with H5_INFO_WAKEUP_DISABLE (matching
+h5_data_rtl8723bs) so runtime autosuspend is not enabled and system
+resume cleanly reprobes the controller.
+
+Signed-off-by: taitide-labs <noreply@taitide-labs.local>
+---
+ drivers/bluetooth/hci_h5.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/bluetooth/hci_h5.c b/drivers/bluetooth/hci_h5.c
+index 123456789abc..abcdef012345 100644
+--- a/drivers/bluetooth/hci_h5.c
++++ b/drivers/bluetooth/hci_h5.c
+@@ -1071,6 +1071,7 @@ static struct h5_vnd rtl_vnd = {
+ };
+ 
+ static const struct h5_device_data h5_data_rtl8822cs = {
++	.driver_info = H5_INFO_WAKEUP_DISABLE,
+ 	.vnd = &rtl_vnd,
+ };
+ 
+-- 
+2.43.0

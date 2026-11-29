@@ -772,9 +772,16 @@
 		vbus-supply = <&vbus5v0_typec1>;
 		status = "okay";
 
-		port {
-			usbc0_role_switch: endpoint {
-				remote-endpoint = <&dwc3_role_switch>;
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+
+				usbc0_role_switch: endpoint {
+					remote-endpoint = <&dwc3_role_switch>;
+				};
 			};
 		};
 
@@ -788,6 +795,19 @@
 			/* Fixed PDOs: 5V/3A, 9V/3A, 12V/3A, 15V/3A, 20V/2.5A */
 			sink-pdos = <0x0401912c 0x0402d12c 0x0403c12c 0x0404b12c 0x040640fa>;
 			source-pdos = <0x0401912c>;
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+
+					usbc0_hs: endpoint {
+						remote-endpoint = <&u2phy0_typec_hs>;
+					};
+				};
+			};
 		};
 	};
 
@@ -828,6 +848,14 @@
 	rockchip,clk-trcm = <1>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2s2m0_sclktx &i2s2m0_lrcktx &i2s2m0_sdi &i2s2m0_sdo>;
+	status = "okay";
+};
+
+&iep {
+	status = "okay";
+};
+
+&iep_mmu {
 	status = "okay";
 };
 
@@ -975,9 +1003,14 @@
 };
 
 &u2phy0_otg {
-	extcon = <&usbc0>;
 	rockchip,typec-vbus-det;
 	status = "okay";
+
+	port {
+		u2phy0_typec_hs: endpoint {
+			remote-endpoint = <&usbc0_hs>;
+		};
+	};
 };
 
 &u2phy1_host {
@@ -1023,7 +1056,6 @@
 	phys = <&u2phy0_otg>;
 	phy-names = "usb2-phy";
 	maximum-speed = "high-speed";
-	extcon = <&usb2phy0>;
 	usb-role-switch;
 	status = "okay";
 
@@ -1077,13 +1109,13 @@
 &vp0 {
 	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER1 | 1 << ROCKCHIP_VOP2_ESMART1 | 1 << ROCKCHIP_VOP2_SMART1)>;
 	rockchip,primary-plane = <ROCKCHIP_VOP2_SMART1>;
-	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER1>;
+	cursor-win-id = <ROCKCHIP_VOP2_ESMART1>;
 };
 
 &vp1 {
 	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER0 | 1 << ROCKCHIP_VOP2_ESMART0 | 1 << ROCKCHIP_VOP2_SMART0)>;
 	rockchip,primary-plane = <ROCKCHIP_VOP2_SMART0>;
-	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER0>;
+	cursor-win-id = <ROCKCHIP_VOP2_ESMART0>;
 };
 
 &pinctrl {

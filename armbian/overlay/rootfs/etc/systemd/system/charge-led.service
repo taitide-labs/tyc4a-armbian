@@ -1,6 +1,6 @@
 [Unit]
-Description=TYC4A charge LEDs and SC8886S input/charge current guard
-After=multi-user.target systemd-modules-load.service
+Description=TYC4A charge status LED indicator
+After=multi-user.target
 
 [Service]
 Type=simple

@@ -20,22 +20,18 @@ local/secrets/.local-ssh.pub  (可选)     -->  userpatches/overlay/.local-ssh.p
 
 [customize-image.sh](customize-image.sh) 为基础镜像及所有桌面版（如 GNOME 桌面版）统一提供以下底层硬件适配与调优：
 
-1. **图形与系统工具**：安装 Debian 13（`trixie`）Mesa Panfrost DRI 驱动（`libgl1-mesa-dri`、`libegl-mesa0`、`libglx-mesa0`、`libgbm1`、`libgles2`、`mesa-utils`），以及 `i2c-tools`、`usbutils`、`rfkill`、`bluez`、`wpasupplicant`、`brightnessctl`。
-2. **无线固件与内核模块**：将 `firmware/rtw88/` 与 `firmware/rtl_bt/` 安装至 `/lib/firmware/`（`0644`），并通过 `/etc/modules-load.d/tyc4a.conf` 预加载 `i2c-dev` 与 `hci_uart`。
+1. **图形、媒体权限与系统工具**：安装 Debian 13（`trixie`）Mesa Panfrost DRI 驱动（`libgl1-mesa-dri`、`libegl-mesa0`、`libglx-mesa0`、`libgbm1`、`libgles2`、`mesa-utils`），以及 `i2c-tools`、`usbutils`、`rfkill`、`bluez`、`wpasupplicant`、`brightnessctl`；安装 `/etc/udev/rules.d/60-media.rules` 为 `/dev/mpp_service`、`/dev/rga`、`media*` 与 `dma_heap` 赋予 `video` 组 `0660` 权限。
+2. **无线固件**：将 `firmware/rtw88/` 与 `firmware/rtl_bt/` 安装至 `/lib/firmware/`（`0644`），蓝牙由 `serdev` 自动加载 `hci_uart`。
 3. **音频栈与 RK809 初始化**：
-   - 安装 `pipewire`、`wireplumber`、`pipewire-pulse`、`pipewire-alsa`、`alsa-utils`。
+   - 安装 `pipewire`、`wireplumber`、`pipewire-pulse`、`pipewire-alsa`、`alsa-utils`、`rtkit`。
    - 部署 `tyc4a-audio-init.service`（`/usr/local/bin/tyc4a-audio-init.sh`），在首次启动时动态查找 RK809 声卡，将 `Playback Path` 设为 `SPK` 并将 `DAC` 音量设为安全范围 `242` 后通过 `alsactl store` 保存；完成后写入 `/var/lib/tyc4a/.audio-init-done`，后续启动不再覆盖用户设置。
 4. **单 Type-C 与电源守护**：
-   - `charge-led.service`：轮询 `SC8886S`（`5-006b`）寄存器维护三色充电指示灯，并在插拔或普通 USB 主机口供电时保护输入/充电电流。
-   - `typec-rebind.service`：通过 `typec-sink-ensure.sh` 匹配 `*[sink]*` / `*[source]*` 角色状态，仅在 `5-004e` 异常卡住时执行重绑定，避免无谓触发驱动卸载。
+   - `charge-led.service`：读取 `bq25700-charger` 与 `cw2015-battery` sysfs 状态驱动三色充电指示灯。
    - `usbdisk-gadget.service`：默认禁用，仅在存在 `/root/usbdisk.img` 且显式启用时挂载 U 盘 Gadget。
 5. **4GB 内存 ZRAM 与硬件时钟**：
-   - 将 `/etc/default/armbian-zram-config` 配置为 `ZRAM_PERCENTAGE=100`、`SWAP_ALGORITHM=lzo-rle`（约 3.8 GiB），并通过 `/etc/sysctl.d/99-tyc4a-zram.conf` 设置 `vm.swappiness = 120` 与 `vm.page-cluster = 0`。
+   - 将 `/etc/default/armbian-zram-config` 中的 `ZRAM_PERCENTAGE` 设为 `100`（约 3.8 GiB，其余沿用 Armbian 默认配置）。
    - 屏蔽 `fake-hwclock-load.service` 与 `fake-hwclock.service`，使用板载硬件时钟 `rk808-rtc`。
-6. **启动诊断与 USB 网卡**：
-   - `tyc4a-boot-diag.service`：启动时将存储、DRM/eDP/Panfrost、网络、I2C 电源芯片寄存器与 `dmesg` 记录至 `/boot/tyc4a-boot-diag.log`（保留上一轮日志为 `.prev.log`）。
-   - 为热插拔 USB 网卡（`enx*`/`eth*`/`usb*`）配置 `NetworkManager` 与 `systemd-networkd` 自动 DHCP。
-7. **首次引导与可选本地配置**：
+6. **首次引导与可选本地配置**：
    - 默认构建沿用 Armbian 标准首次引导流程（`root` / `1234`），不预置任何 SSH 密钥或 Wi-Fi 配置。
    - 如本地构建需要在 `local/secrets/` 放置 `.local-ssh.pub` 或 `.local-wifi.env`，`build-armbian.sh` 会以 `0600` 权限同步供 `customize-image.sh` 注入。
 

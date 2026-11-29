@@ -1,69 +1,27 @@
 # Kernel config fragment for China Telecom TYC4A (RK3568B2) on Armbian rk35xx vendor 6.1 LTS
 # Applied by armbian/board/tyc4a.conf (custom_kernel_config__tyc4a_apply_fragments).
+# Only options that differ from config/kernel/linux-rk35xx-vendor.config + Kconfig defaults are listed.
 
-# --- GPU: Enable open-source Panfrost and disable closed-source Mali ---
+# --- GPU: Enable open-source Panfrost built-in and disable closed-source Mali ---
 CONFIG_DRM_PANFROST=y
-# CONFIG_MALI400 is not set
 # CONFIG_MALI_MIDGARD is not set
-# CONFIG_MALI_BIFROST is not set
 # CONFIG_MALI_VALHALL is not set
 # CONFIG_MALI_DEVFREQ is not set
+
+# --- CPUFreq: Restore upstream ARM64 schedutil default governor ---
+CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y
 
 # --- Core / Systemd ---
 CONFIG_BINFMT_MISC=y
 
-# --- Display & Console (built-in for immediate eDP/HDMI fbcon without UART) ---
-CONFIG_DRM_ROCKCHIP=y
-CONFIG_ROCKCHIP_ANALOGIX_DP=y
-CONFIG_ROCKCHIP_DW_HDMI=y
-CONFIG_DRM_DW_HDMI_I2S_AUDIO=y
-CONFIG_DRM_DW_HDMI_CEC=y
+# --- Display (built-in for immediate eDP fbcon) ---
 CONFIG_DRM_PANEL_SIMPLE=y
 CONFIG_BACKLIGHT_PWM=y
-CONFIG_PWM_ROCKCHIP=y
-CONFIG_PHY_ROCKCHIP_NANENG_EDP=y
-CONFIG_FRAMEBUFFER_CONSOLE=y
-CONFIG_DRM_FBDEV_EMULATION=y
 
-# --- Power, Type-C, Charger, Fuel Gauge, PMIC ---
-CONFIG_MFD_RK808=y
-CONFIG_REGULATOR_RK808=y
-CONFIG_COMMON_CLK_RK808=y
-CONFIG_RTC_DRV_RK808=y
-CONFIG_REGULATOR_FAN53555=y
+# --- Power & Audio ---
 CONFIG_BATTERY_CW2015=y
-CONFIG_CHARGER_BQ25700=y
-CONFIG_TYPEC=y
-CONFIG_TYPEC_TCPM=y
-CONFIG_TYPEC_TCPCI=y
-CONFIG_TYPEC_HUSB311=y
-
-# --- Audio & Headset ---
-CONFIG_SND_SOC_RK817=y
-CONFIG_SND_SOC_ROCKCHIP_I2S_TDM=y
-CONFIG_SND_SIMPLE_CARD=y
 CONFIG_SND_SOC_BT_SCO=y
-CONFIG_RK_HEADSET=y
 
-# --- Input & LEDs ---
+# --- Input (built-in for early boot keys) ---
 CONFIG_KEYBOARD_ADC=y
 CONFIG_KEYBOARD_GPIO=y
-CONFIG_LEDS_GPIO=y
-
-# --- Wireless: RTL8822CS (SDIO WiFi + UART H5 Bluetooth) ---
-CONFIG_RTW88=m
-CONFIG_RTW88_8822CS=m
-CONFIG_BT_HCIUART=m
-CONFIG_BT_HCIUART_RTL=y
-CONFIG_SERIAL_DEV_BUS=y
-
-# --- Storage & USB OTG/Host/Gadget ---
-CONFIG_MMC_SDHCI=y
-CONFIG_MMC_SDHCI_PLTFM=y
-CONFIG_MMC_SDHCI_OF_DWCMSHC=y
-CONFIG_USB_DWC3=y
-CONFIG_USB_DWC3_DUAL_ROLE=y
-CONFIG_USB_GADGET=y
-CONFIG_USB_CONFIGFS=y
-CONFIG_USB_CONFIGFS_MASS_STORAGE=y
-CONFIG_USB_RTL8152=m

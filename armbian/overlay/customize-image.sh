@@ -48,6 +48,7 @@ apt-get install -y --no-install-recommends \
 	pipewire-pulse \
 	pipewire-alsa \
 	alsa-utils \
+	rtkit \
 	libgl1-mesa-dri \
 	libegl-mesa0 \
 	libglx-mesa0 \
@@ -90,7 +91,7 @@ for fw in \
 done
 
 # ------------------------------------------------------------------------------
-# 3. Install board scripts, systemd units, modules, ZRAM sysctl & USB Ethernet
+# 3. Install board scripts, systemd units, udev rules, ZRAM sizing & RTC mask
 # ------------------------------------------------------------------------------
 if [ ! -d "${ROOTFS_SRC}" ]; then
 	echo "[tyc4a-customize] ERROR: rootfs overlay directory not found at ${ROOTFS_SRC}" >&2
@@ -100,9 +101,7 @@ fi
 log "Installing board scripts into /usr/local/bin/..."
 for script in \
 	charge-led.sh \
-	typec-sink-ensure.sh \
 	usbdisk-gadget.sh \
-	tyc4a-boot-diag.sh \
 	tyc4a-audio-init.sh; do
 	install -Dm755 -o root -g root "${ROOTFS_SRC}/usr/local/bin/${script}" "/usr/local/bin/${script}"
 done
@@ -110,39 +109,24 @@ done
 log "Installing systemd service units..."
 for unit in \
 	charge-led.service \
-	typec-rebind.service \
-	tyc4a-boot-diag.service \
 	tyc4a-audio-init.service \
 	usbdisk-gadget.service; do
 	install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/systemd/system/${unit}" "/etc/systemd/system/${unit}"
 done
 
-log "Installing kernel module autoload list (/etc/modules-load.d/tyc4a.conf)..."
-install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/modules-load.d/tyc4a.conf" "/etc/modules-load.d/tyc4a.conf"
-
-log "Installing USB Ethernet (RTL8153) DHCP configs..."
-install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/systemd/network/10-tyc4a-usb-eth.network" "/etc/systemd/network/10-tyc4a-usb-eth.network"
-if [ -d /etc/NetworkManager ] || command -v NetworkManager >/dev/null 2>&1; then
-	install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/NetworkManager/conf.d/99-tyc4a-usb-eth.conf" "/etc/NetworkManager/conf.d/99-tyc4a-usb-eth.conf"
-fi
+log "Installing Rockchip VPU/RGA/DMA-BUF udev rules..."
+install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/udev/rules.d/60-media.rules" "/etc/udev/rules.d/60-media.rules"
 
 # ------------------------------------------------------------------------------
-# 4. ZRAM 3.8G (lzo-rle) & VM tuning for 4GB RAM + hardware RTC clock setup
+# 4. ZRAM 100% RAM (~3.8G on 4GB device) + hardware RTC clock setup
 # ------------------------------------------------------------------------------
-log "Configuring ZRAM (100% RAM ~3.8G, lzo-rle, swappiness=120, page-cluster=0)..."
-install -Dm644 -o root -g root "${ROOTFS_SRC}/etc/sysctl.d/99-tyc4a-zram.conf" "/etc/sysctl.d/99-tyc4a-zram.conf"
+log "Configuring ZRAM size (ZRAM_PERCENTAGE=100 for 4GB RAM)..."
 ZRAM_CFG="/etc/default/armbian-zram-config"
-if [ ! -f "${ZRAM_CFG}" ]; then
-	install -d -m 755 -o root -g root /etc/default
-	cat <<'EOF' > "${ZRAM_CFG}"
-ENABLED=true
-ZRAM_PERCENTAGE=100
-SWAP_ALGORITHM=lzo-rle
-EOF
-else
-	set_kv "${ZRAM_CFG}" "ENABLED" "true"
+if [ -f "${ZRAM_CFG}" ]; then
 	set_kv "${ZRAM_CFG}" "ZRAM_PERCENTAGE" "100"
-	set_kv "${ZRAM_CFG}" "SWAP_ALGORITHM" "lzo-rle"
+else
+	install -d -m 755 -o root -g root /etc/default
+	printf 'ZRAM_PERCENTAGE=100\n' > "${ZRAM_CFG}"
 fi
 
 log "Masking fake-hwclock services (hardware rk808-rtc is present)..."
@@ -297,14 +281,8 @@ fi
 # ------------------------------------------------------------------------------
 log "Enabling TYC4A systemd services..."
 systemctl enable charge-led.service
-systemctl enable typec-rebind.service
-systemctl enable tyc4a-boot-diag.service
 systemctl enable tyc4a-audio-init.service
 systemctl enable ssh.service || systemctl enable sshd.service || true
-
-if ! command -v NetworkManager >/dev/null 2>&1; then
-	systemctl enable systemd-networkd.service || true
-fi
 
 systemctl disable usbdisk-gadget.service 2>/dev/null || true
 
