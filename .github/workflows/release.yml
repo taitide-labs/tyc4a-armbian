@@ -87,13 +87,13 @@ jobs:
             --kernel-only \
             --clean-release \
             --armbian-dir "$RUNNER_TEMP/armbian-build" \
-            -- "REVISION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
+            -- "IMAGE_VERSION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
           ./scripts/build-armbian.sh \
             --native \
             --uboot-only \
             --clean-release \
             --armbian-dir "$RUNNER_TEMP/armbian-build" \
-            -- "REVISION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
+            -- "IMAGE_VERSION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
           if [ -d "$RUNNER_TEMP/armbian-build/cache/ccache" ]; then
             sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/armbian-build/cache/ccache"
           fi
@@ -152,7 +152,7 @@ jobs:
             --clean-release \
             --armbian-dir "$RUNNER_TEMP/armbian-build" \
             $DESKTOP_ARG \
-            -- "REVISION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
+            -- "IMAGE_VERSION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
           mkdir -p dist
           cp -v "$RUNNER_TEMP/armbian-build/output/images/"*.img.zst \
             "$RUNNER_TEMP/armbian-build/output/images/"*.img.zst.sha \
