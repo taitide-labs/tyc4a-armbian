@@ -21,16 +21,17 @@
 
 本工程严格基于官方 `armbian/build`（`rk35xx` / `vendor` 6.1 内核）与 Debian 13（`trixie`）构建，仅针对 TYC4A 硬件添加以下最小化增量与根因修复：
 
-- **板级配置与引导**（[tyc4a.conf](armbian/board/tyc4a.conf)）：使用主线 U-Boot `v2026.01`，分段写入 `idbloader.img` 与 `u-boot.itb`，自动保护 eMMC `LBA 7168` Vendor Storage 区域。
+- **板级配置与引导**（[tyc4a.conf](armbian/board/tyc4a.conf)）：使用主线 U-Boot `v2026.01`，分段写入 `idbloader.img` 与 `u-boot.itb`，自动保护 eMMC `LBA 7168` Vendor Storage 区域；启用 `BSPFREEZE="yes"` 自动锁定自编内核、DTB、U-Boot 与板级固件包，防止 `apt upgrade` 覆盖自定义修改或删除 `rk3568-tyc4a.dtb`。
 - **设备树适配**（[rk3568-tyc4a.dts](armbian/dts/rk3568-tyc4a.dts)）：
-  - VOP2 将 eDP/HDMI 硬件光标窗口分配至支持线性格式的 `ESMART0`/`ESMART1`，使 Wayland/Mutter 原生启用硬件光标；
+  - VOP2 将 eDP/HDMI 硬件光标窗口分配至支持线性格式的 `ESMART0`/`ESMART1`，使 Wayland/Mutter 原生启用硬件光标；并为 `panel_edp` 显式声明 eDP `connector-type`；
   - 补全 `HUSB311` 与 `u2phy0_otg` 的标准 OF graph 连接；
   - 为固定 1.8V 的 `VCCIO4` Wi-Fi SDIO 总线配置 `vqmmc-supply` 与 `sd-uhs-sdr104`；
   - 启用 `IEP` 硬件图像处理单元，移除冗余的裸 `bt-sco` 声卡，并将 `hdmi_sound` 切换为支持 HPD Jack 检测的 `rockchip,hdmi`。
 - **内核配置增量**（[tyc4a-vendor-6.1.fragment](armbian/kernel-config/tyc4a-vendor-6.1.fragment)）：仅声明 12 项与上游默认不同的配置，启用 `Panfrost` 与默认 `schedutil` 调频策略，禁用闭源 Mali 与板卡不存在的 `RK817` 充放电驱动。
 - **上游风格内核补丁**（[armbian/patches/](armbian/patches/)）：
   - `0001-Bluetooth-hci_h5-disable-runtime-wakeup-for-rtl8822cs.patch`：禁用 `RTL8822CS` 在 6 秒空闲后触发的 `serdev` 运行时休眠；
-  - `0002-mmc-sdio-skip-cmd11-when-already-1v8.patch`：信号轨固定 1.8V 时跳过冗余 `CMD11` 电压切换，稳定进入 SDIO SDR104。
+  - `0002-mmc-sdio-skip-cmd11-when-already-1v8.patch`：信号轨固定 1.8V 时跳过冗余 `CMD11` 电压切换，稳定进入 SDIO SDR104；
+  - `0003-mfd-rk808-guard-rk817-slppin-poweroff-without-pinctrl.patch`：在未配置 `pinctrl` 关机引脚时跳过无条件 `SLPPIN_DN_FUN` 写操作并重试 `pm_shutdown()`，修复特定序列下关机异常与 `PMIC_SLEEP` 误拉低问题。
 - **最小化覆盖层**（[armbian/overlay/](armbian/overlay/)）：无线固件、VPU/DMA-BUF 标准 udev 规则（`60-media.rules`）、HDMI UCM2 配置（`rockchip-hdmi0`）、事件驱动充电灯守护与首次启动扬声器初始化。
 
 ## 目录结构
@@ -82,8 +83,8 @@ tyc4a-armbian/
 桌面版默认预置以下体验（不含冗余办公套件）：
 
 - **中文、时区与软件源**：默认系统语言 `zh_CN.UTF-8`（同步写入 `/etc/locale.conf`，同时生成 `en_US.UTF-8`），默认时区 `Asia/Shanghai`，预装 `fonts-noto-cjk` 与 `fonts-noto-color-emoji`；Debian 与 Armbian 软件源默认配置为清华 TUNA 镜像。
-- **桌面与浏览器**：完整安装 `gnome-core`、`gnome-shell-extension-dashtodock` 以及中文版 Firefox ESR（`firefox-esr` + `firefox-esr-l10n-zh-cn`），预装基于 Rockchip MPP 的 `rockchip-vaapi`（`v1.0.12`）与 Wayland VA-API 配置，启用 H.264/HEVC/VP9 硬件解码与 DMABUF 零拷贝渲染。
-- **首次引导与桌面默认交互**：禁用 `armbian-firstrun-gui`，首次开机由 GDM3 直接启动原生中文 `gnome-initial-setup`；通过系统级 dconf 预设 IBus 智能拼音（`ibus-libpinyin`）、底部常驻 Dock（点击已打开图标最小化/恢复）、窗口最小化/最大化/关闭按钮、触控板轻点与顶部栏电量百分比，所有配置不绑定具体用户。
+- **桌面与浏览器**：完整安装 `gnome-core`（含 `cups-pk-helper`）、`gnome-shell-extension-dashtodock` 以及中文版 Firefox ESR（`firefox-esr` + `firefox-esr-l10n-zh-cn`），预装基于 Rockchip MPP 的 `rockchip-vaapi`（`v1.0.12`）与 Wayland VA-API 配置，启用 H.264/HEVC/VP9 硬件解码与 DMABUF 零拷贝渲染；移除 Armbian 强制浏览器主页策略，并禁用 `gnome-software` 后台常驻自启（仍可手动打开）。
+- **首次引导与桌面默认交互**：禁用 `armbian-firstrun-gui`，首次开机由 GDM3 直接启动原生中文 `gnome-initial-setup`（通过 `vendor.conf` 与 OOBE 隔离 dconf 锁保护系统输入源）；通过系统级 dconf 预设 IBus 智能拼音优先（`ibus-libpinyin`）、底部常驻 Dock（点击已打开图标最小化/恢复）、窗口最小化/最大化/关闭按钮、触控板轻点与顶部栏电量百分比，所有配置不绑定具体用户且保留用户可修改性。
 
 > 如需本地开发自动注入 SSH 公钥与 Wi-Fi（`local/secrets/`），须显式传入 `--local-secrets`；正常公开发行构建保持 `--clean-release`（默认）即可。
 
