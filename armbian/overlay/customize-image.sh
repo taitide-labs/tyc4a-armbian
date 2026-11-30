@@ -256,6 +256,9 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 	install -Dm644 -o root -g root \
 		"${ROOTFS_SRC}/etc/firefox-esr/tyc4a-vaapi.js" \
 		/etc/firefox-esr/tyc4a-vaapi.js
+	install -Dm644 -o root -g root \
+		"${ROOTFS_SRC}/etc/gnome-initial-setup/vendor.conf" \
+		/etc/gnome-initial-setup/vendor.conf
 
 	log "Configuring system-wide dconf desktop defaults..."
 	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
