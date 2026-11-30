@@ -509,4 +509,5 @@ systemctl disable usbdisk-gadget.service 2>/dev/null || true
 # 8. Cleanup
 # ------------------------------------------------------------------------------
 apt-get clean
+rm -rf /var/lib/apt/lists/*
 log "TYC4A image customization complete."
