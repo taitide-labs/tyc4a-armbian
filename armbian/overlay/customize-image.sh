@@ -261,8 +261,8 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 		/etc/gnome-initial-setup/vendor.conf
 
 	# Remove Armbian's forced Firefox homepage/bookmarks policy so Firefox uses
-	# its clean stock start page.
-	rm -f /etc/firefox-esr/policies/policies.json
+	# its clean stock start page without the "managed by organization" banner.
+	rm -f /etc/firefox-esr/policies/policies.json /etc/firefox/policies/policies.json
 
 	# Disable gnome-software background autostart daemon (~200MB RAM + continuous
 	# PackageKit resolve CPU on 4xA55); Software Center still works on demand.
