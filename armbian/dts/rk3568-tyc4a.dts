@@ -120,6 +120,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&edp_panel_en>;
 		bpc = <8>;
+		connector-type = <14>; /* DRM_MODE_CONNECTOR_eDP */
 		enable-delay-ms = <120>;
 		prepare-delay-ms = <120>;
 		reset-delay-ms = <120>;
