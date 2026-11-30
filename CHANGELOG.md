@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.1](https://github.com/taitide-labs/tyc4a-armbian/compare/v0.1.0...v0.1.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ci:** 修正 armbian/build 提交哈希并支持手动触发指定 tag 构建 ([#4](https://github.com/taitide-labs/tyc4a-armbian/issues/4)) ([4504aa7](https://github.com/taitide-labs/tyc4a-armbian/commit/4504aa74fe07fce2a8c69a7f7c463f2348b21b68))
+* **ci:** 改用 IMAGE_VERSION 传递发版版本号以避免 base-files 依赖冲突 ([#7](https://github.com/taitide-labs/tyc4a-armbian/issues/7)) ([077608b](https://github.com/taitide-labs/tyc4a-armbian/commit/077608b30c356997e1f987b467fe467f7f4d30f6))
+
+
+### Performance Improvements
+
+* **ci:** 为发版流水线补充 git-bare 缓存并清理 customize-image 的 apt 列表 ([#8](https://github.com/taitide-labs/tyc4a-armbian/issues/8)) ([470cc5c](https://github.com/taitide-labs/tyc4a-armbian/commit/470cc5cd317db279285b2b96cfd44f048ebac74c))
+* **ci:** 共享内核/U-Boot 产物并接入 ccache 缓存 ([#6](https://github.com/taitide-labs/tyc4a-armbian/issues/6)) ([6a54a71](https://github.com/taitide-labs/tyc4a-armbian/commit/6a54a71eb3ba616746af748e3583fbbdcee485c3))
+
 ## 0.1.0 (2026-11-30)
 
 
