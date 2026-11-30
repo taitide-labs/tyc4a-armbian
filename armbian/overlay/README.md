@@ -42,7 +42,7 @@ local/secrets/.local-ssh.pub  (仅 --local-secrets)  -->  userpatches/overlay/.l
 在基础版之上执行以下桌面定制：
 
 1. **软件源与中文环境**：将 `/etc/apt/sources.list.d/debian.sources` 与 `armbian.sources` 切换至清华 TUNA 镜像；生成 `zh_CN.UTF-8` 与 `en_US.UTF-8` locale，通过 `update-locale` 同步写入 `/etc/locale.conf`（`LANG=zh_CN.UTF-8`、`LANGUAGE=zh_CN:zh`、`LC_MESSAGES=zh_CN.UTF-8`），时区设为 `Asia/Shanghai`。
-2. **GNOME 48、Dash-to-Dock 与纯净 Chromium**：启用 `APT::Install-Recommends=true` 同批安装 `gnome-core`、`gnome-shell-extension-dashtodock`、`chromium`、`chromium-l10n`、`gnome-initial-setup`、`ibus-libpinyin`、`dconf-cli`、`fonts-noto-cjk`、`fonts-noto-color-emoji`（不安装 `firefox-esr` 与办公套件），并删除 `/etc/chromium/policies/{managed,recommended}/armbian.json`。
+2. **GNOME 48、Dash-to-Dock 与硬件解码 Firefox ESR**：启用 `APT::Install-Recommends=true` 同批安装 `gnome-core`、`gnome-shell-extension-dashtodock`、`firefox-esr`、`firefox-esr-l10n-zh-cn`、`gnome-initial-setup`、`ibus-libpinyin`、`dconf-cli`、`fonts-noto-cjk`、`fonts-noto-color-emoji`，并从锁定版本源码构建安装 `rockchip-linux/mpp` + `woodyst/rockchip-vaapi`（`v1.0.12`），部署 `/etc/environment.d/60-tyc4a-vaapi.conf` 与 `/etc/firefox-esr/tyc4a-vaapi.js` 启用 Wayland VA-API 硬件视频解码。
 3. **系统级 dconf 默认配置**：写入 `/etc/dconf/profile/user` 与 `/etc/dconf/db/local.d/01-tyc4a-desktop` 并执行 `dconf update`，预设默认输入源（`ibus/libpinyin` + `xkb/us`）、窗口按钮（`minimize,maximize,close`）、顶部栏电量百分比、触控板轻点以及底部常驻 `dash-to-dock`（`click-action='minimize'`）。
 4. **原生首次引导**：禁用 `armbian-firstrun-gui.service`、移除 `/root/.not_logged_in_yet`，启用 `gdm3.service` 与 `graphical.target`，首次开机直接进入原生 `gnome-initial-setup`。
 

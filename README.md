@@ -82,7 +82,7 @@ tyc4a-armbian/
 桌面版默认预置以下体验（不含冗余办公套件）：
 
 - **中文、时区与软件源**：默认系统语言 `zh_CN.UTF-8`（同步写入 `/etc/locale.conf`，同时生成 `en_US.UTF-8`），默认时区 `Asia/Shanghai`，预装 `fonts-noto-cjk` 与 `fonts-noto-color-emoji`；Debian 与 Armbian 软件源默认配置为清华 TUNA 镜像。
-- **桌面与浏览器**：完整安装 `gnome-core`、`gnome-shell-extension-dashtodock` 以及纯净 Chromium 中文版（`chromium` + `chromium-l10n`，移除 Armbian 托管书签策略与默认主页覆盖）。
+- **桌面与浏览器**：完整安装 `gnome-core`、`gnome-shell-extension-dashtodock` 以及中文版 Firefox ESR（`firefox-esr` + `firefox-esr-l10n-zh-cn`），预装基于 Rockchip MPP 的 `rockchip-vaapi`（`v1.0.12`）与 Wayland VA-API 配置，启用 H.264/HEVC/VP9 硬件解码与 DMABUF 零拷贝渲染。
 - **首次引导与桌面默认交互**：禁用 `armbian-firstrun-gui`，首次开机由 GDM3 直接启动原生中文 `gnome-initial-setup`；通过系统级 dconf 预设 IBus 智能拼音（`ibus-libpinyin`）、底部常驻 Dock（点击已打开图标最小化/恢复）、窗口最小化/最大化/关闭按钮、触控板轻点与顶部栏电量百分比，所有配置不绑定具体用户。
 
 > 如需本地开发自动注入 SSH 公钥与 Wi-Fi（`local/secrets/`），须显式传入 `--local-secrets`；正常公开发行构建保持 `--clean-release`（默认）即可。

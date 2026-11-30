@@ -57,6 +57,10 @@ apt-get install -y --no-install-recommends \
 	libglx-mesa0 \
 	libgbm1 \
 	libgles2 \
+	libva2 \
+	libva-drm2 \
+	libva-wayland2 \
+	vainfo \
 	mesa-utils
 
 if compgen -G "/usr/lib/aarch64-linux-gnu/dri/*panfrost*" >/dev/null || \
@@ -177,22 +181,81 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 	dpkg-reconfigure -f noninteractive tzdata
 
 	# Override Armbian's 71-armbian-no-recommends so gnome-core installs its
-	# normal Debian Recommends; keep chromium alongside gnome-core so it
-	# satisfies the browser Recommend without pulling firefox-esr.
-	log "Installing GNOME 48 desktop, Chromium, IBus Pinyin, and Noto CJK/Emoji fonts..."
+	# normal Debian Recommends. Use stock Debian firefox-esr (which supports
+	# Wayland + VA-API RDD hardware decoding via rockchip-vaapi) instead of
+	# Debian ARM64 chromium (which is built without libva).
+	log "Installing GNOME 48 desktop, Firefox ESR, IBus Pinyin, and Noto CJK/Emoji fonts..."
 	apt-get install -y \
 		-o APT::Install-Recommends=true \
 		-o Dpkg::Options::="--force-confdef" \
 		-o Dpkg::Options::="--force-confold" \
 		gnome-core \
 		gnome-shell-extension-dashtodock \
-		chromium \
-		chromium-l10n \
+		firefox-esr \
+		firefox-esr-l10n-zh-cn \
 		gnome-initial-setup \
 		ibus-libpinyin \
 		dconf-cli \
 		fonts-noto-cjk \
 		fonts-noto-color-emoji
+
+	log "Building and installing Rockchip MPP + rockchip-vaapi (v1.0.12) for hardware video decode..."
+	RK_MPP_REV="9b56348cc61393c84662e6d6dd78feae67773a36"
+	RK_VAAPI_REV="08559e8a00e81b6bc8713943485310a88fd2b2b2"
+	VAAPI_BUILD_DEPS=(git cmake ninja-build build-essential pkg-config libva-dev libdrm-dev)
+	VAAPI_TEMP_DEPS=()
+	for pkg in "${VAAPI_BUILD_DEPS[@]}"; do
+		if ! dpkg-query -W -f='${Status}' "${pkg}" 2>/dev/null | grep -q "install ok installed"; then
+			VAAPI_TEMP_DEPS+=("${pkg}")
+		fi
+	done
+	if [ "${#VAAPI_TEMP_DEPS[@]}" -gt 0 ]; then
+		apt-get install -y --no-install-recommends "${VAAPI_TEMP_DEPS[@]}"
+	fi
+
+	VAAPI_TMP="$(mktemp -d /tmp/tyc4a-vaapi.XXXXXX)"
+	git clone --depth=1 https://github.com/rockchip-linux/mpp.git "${VAAPI_TMP}/mpp"
+	if [ "$(git -C "${VAAPI_TMP}/mpp" rev-parse HEAD)" != "${RK_MPP_REV}" ]; then
+		git -C "${VAAPI_TMP}/mpp" fetch --depth=1 origin "${RK_MPP_REV}"
+		git -C "${VAAPI_TMP}/mpp" checkout --detach "${RK_MPP_REV}"
+	fi
+	cmake -S "${VAAPI_TMP}/mpp" -B "${VAAPI_TMP}/mpp/build" -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib/aarch64-linux-gnu \
+		-DBUILD_TEST=OFF
+	ninja -C "${VAAPI_TMP}/mpp/build"
+	DESTDIR="${VAAPI_TMP}/stage" ninja -C "${VAAPI_TMP}/mpp/build" install
+
+	git clone --depth=1 --branch v1.0.12 https://github.com/woodyst/rockchip-vaapi.git "${VAAPI_TMP}/rockchip-vaapi"
+	if [ "$(git -C "${VAAPI_TMP}/rockchip-vaapi" rev-parse HEAD)" != "${RK_VAAPI_REV}" ]; then
+		git -C "${VAAPI_TMP}/rockchip-vaapi" fetch --depth=1 origin "${RK_VAAPI_REV}"
+		git -C "${VAAPI_TMP}/rockchip-vaapi" checkout --detach "${RK_VAAPI_REV}"
+	fi
+	make -C "${VAAPI_TMP}/rockchip-vaapi" -j"$(nproc)" \
+		CFLAGS="-O2 -Wall -Wextra -fPIC -I${VAAPI_TMP}/stage/usr/include -I${VAAPI_TMP}/stage/usr/include/rockchip -Isrc $(pkg-config --cflags libva libdrm)" \
+		LDFLAGS="-shared -L${VAAPI_TMP}/stage/usr/lib/aarch64-linux-gnu -lrockchip_mpp -ldrm -lpthread"
+
+	cp -a "${VAAPI_TMP}/stage/usr/lib/aarch64-linux-gnu/librockchip_mpp.so"* /usr/lib/aarch64-linux-gnu/
+	cp -a "${VAAPI_TMP}/stage/usr/lib/aarch64-linux-gnu/librockchip_vpu.so"* /usr/lib/aarch64-linux-gnu/ 2>/dev/null || true
+	install -Dm755 -o root -g root \
+		"${VAAPI_TMP}/rockchip-vaapi/rockchip_drv_video.so" \
+		/usr/lib/aarch64-linux-gnu/dri/rockchip_drv_video.so
+	ldconfig
+	rm -rf "${VAAPI_TMP}"
+
+	if [ "${#VAAPI_TEMP_DEPS[@]}" -gt 0 ]; then
+		apt-get purge -y "${VAAPI_TEMP_DEPS[@]}"
+		apt-get autoremove --purge -y
+	fi
+
+	log "Installing Rockchip VA-API session environment and Firefox ESR hardware decode prefs..."
+	install -Dm644 -o root -g root \
+		"${ROOTFS_SRC}/etc/environment.d/60-tyc4a-vaapi.conf" \
+		/etc/environment.d/60-tyc4a-vaapi.conf
+	install -Dm644 -o root -g root \
+		"${ROOTFS_SRC}/etc/firefox-esr/tyc4a-vaapi.js" \
+		/etc/firefox-esr/tyc4a-vaapi.js
 
 	log "Configuring system-wide dconf desktop defaults..."
 	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
@@ -224,12 +287,6 @@ click-action='minimize'
 EOF
 	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-desktop
 	dconf update
-
-	# Remove Armbian's managed/recommended Chromium policies so Chromium runs
-	# stock without the "Managed by your organization" banner or forced homepage.
-	log "Removing Armbian Chromium managed/recommended policies..."
-	rm -f /etc/chromium/policies/managed/armbian.json \
-		/etc/chromium/policies/recommended/armbian.json
 
 	# Use native GNOME Initial Setup (via GDM3) instead of Armbian's minimal
 	# pre-GDM firstrun wizard so first boot has full GNOME cursor/Chinese UX.
