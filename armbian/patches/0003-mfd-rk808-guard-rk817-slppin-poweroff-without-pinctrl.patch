@@ -1,0 +1,83 @@
+From: taitide-labs <noreply@taitide-labs.local>
+Subject: [PATCH] mfd: rk808: guard RK809/RK817 SLPPIN_DN_FUN writes without pinctrl
+
+Commit bfd04e952879 ("mfd: rk8xx: Delete the code related to rk8xx
+pinctrl") removed rk817_pinctrl_init() and the rk805-pinctrl MFD cell,
+leaving rk808->pins permanently NULL. However, rk817_pre_init_reg[]
+still configures RK817_SYS_CFG(3) (0xf4) with RK817_SLPPOL_L (active-low
+SLEEP polarity), while rk817_shutdown_prepare() and
+rk8xx_syscore_shutdown() still unconditionally write SLPPIN_DN_FUN to
+RK817_SYS_CFG(3) even when the rk808->pins block that flips polarity to
+RK817_SLPPOL_H and selects pmic-power-off pinctrl was skipped.
+
+On RK3568 boards such as China Telecom TYC4A (RK809-5 with built-in 2S
+battery), gpio0-2 (PMIC_SLEEP) is unclaimed and sits at pull-down output
+low (0 level). Arming SLPPIN_DN_FUN while SLPPOL_L is active risks
+premature or racing PMIC power-down during shutdown prepare instead of
+a deterministic DEV_OFF sequence in syscore shutdown.
+
+Only configure SLPPIN_DN_FUN when rk808->pins->power_off is actually
+available and switched, so RK809/RK817 systems without rk8xx pinctrl
+power off cleanly via DEV_OFF in rk8xx_device_shutdown(). Also retry
+pm_shutdown() once on transient failure and use cpu_relax() in the
+terminal fallback loop.
+
+Fixes: bfd04e952879 ("mfd: rk8xx: Delete the code related to rk8xx pinctrl")
+Signed-off-by: taitide-labs <noreply@taitide-labs.local>
+---
+ drivers/mfd/rk808.c | 25 +++++++++++++------------
+ 1 file changed, 13 insertions(+), 12 deletions(-)
+
+diff --git a/drivers/mfd/rk808.c b/drivers/mfd/rk808.c
+index b65beb6..92fd342 100644
+--- a/drivers/mfd/rk808.c
++++ b/drivers/mfd/rk808.c
+@@ -961,16 +961,10 @@ static int rk817_shutdown_prepare(struct sys_off_data *data)
+ 					 SLPPIN_DN_FUN);
+ 		if (ret)
+ 			pr_err("shutdown: config SLPPIN_DN_FUN error!\n");
++		/* pmic need the SCL clock to synchronize register */
++		mdelay(2);
+ 	}
+ 
+-	/* pmic sleep shutdown function */
+-	ret = regmap_update_bits(rk808->regmap,
+-				 RK817_SYS_CFG(3),
+-				 RK817_SLPPIN_FUNC_MSK, SLPPIN_DN_FUN);
+-	if (ret)
+-		dev_err(&rk808_i2c_client->dev, "Failed to shutdown device!\n");
+-	/* pmic need the SCL clock to synchronize register */
+-	mdelay(2);
+ 	return ret;
+ }
+ 
+@@ -1055,7 +1049,8 @@ static void rk8xx_syscore_shutdown(void)
+ 	 * there are too many devices are competiting.
+ 	 */
+ 	if (system_state == SYSTEM_POWER_OFF) {
+-		if (rk808->variant == RK809_ID || rk808->variant == RK817_ID) {
++		if ((rk808->variant == RK809_ID || rk808->variant == RK817_ID) &&
++		    rk808->pins && rk808->pins->p && rk808->pins->power_off) {
+ 			ret = regmap_update_bits(rk808->regmap,
+ 						 RK817_SYS_CFG(3),
+ 						 RK817_SLPPIN_FUNC_MSK,
+@@ -1070,10 +1065,14 @@ static void rk8xx_syscore_shutdown(void)
+ 			dev_info(&rk808_i2c_client->dev, "System power off\n");
+ 			pm_shutdown();
+ 			mdelay(10);
+-			dev_info(&rk808_i2c_client->dev,
+-				 "Power off failed !\n");
++			dev_err(&rk808_i2c_client->dev,
++				"Power off failed, retrying!\n");
++			pm_shutdown();
++			mdelay(10);
++			dev_emerg(&rk808_i2c_client->dev,
++				  "Power off failed permanently!\n");
+ 			while (1)
+-				;
++				cpu_relax();
+ 		}
+ 	} else if (system_state == SYSTEM_RESTART) {
+ 		if (pm_reboot) {
+-- 
+2.43.0
