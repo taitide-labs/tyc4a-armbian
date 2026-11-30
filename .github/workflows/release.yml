@@ -77,6 +77,11 @@ jobs:
           path: ${{ runner.temp }}/armbian-build/cache/ccache
           key: ccache-${{ github.event.repository.name }}-arm64-${{ hashFiles('armbian/board/**', 'armbian/dts/**', 'armbian/kernel-config/**', 'armbian/patches/**') }}
           restore-keys: ccache-${{ github.event.repository.name }}-arm64-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/armbian-build/cache/git-bare
+          key: git-bare-${{ github.event.repository.name }}-arm64-${{ env.ARMBIAN_BUILD_REF }}-${{ hashFiles('armbian/board/**') }}
+          restore-keys: git-bare-${{ github.event.repository.name }}-arm64-
       - name: Build shared kernel and U-Boot packages
         env:
           TAG: ${{ needs.release-please.outputs.tag_name || inputs.tag }}
@@ -94,9 +99,11 @@ jobs:
             --clean-release \
             --armbian-dir "$RUNNER_TEMP/armbian-build" \
             -- "IMAGE_VERSION=${TAG#v}" "ENABLE_EXTENSIONS=ccache" "PRIVATE_CCACHE=yes"
-          if [ -d "$RUNNER_TEMP/armbian-build/cache/ccache" ]; then
-            sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/armbian-build/cache/ccache"
-          fi
+          for cache_dir in ccache git-bare; do
+            if [ -d "$RUNNER_TEMP/armbian-build/cache/$cache_dir" ]; then
+              sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/armbian-build/cache/$cache_dir"
+            fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prebuilt-debs
