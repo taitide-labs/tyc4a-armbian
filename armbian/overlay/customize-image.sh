@@ -275,11 +275,32 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 	fi
 
 	log "Configuring system-wide dconf desktop defaults..."
-	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
+	install -d -m 755 -o root -g root \
+		/etc/dconf/profile \
+		/etc/dconf/db/local.d \
+		/etc/dconf/db/gis-tyc4a.d/locks
 	rm -f /etc/dconf/db/local.d/01-tyc4a-input
 	cat > /etc/dconf/profile/user <<'EOF'
 user-db:user
 system-db:local
+EOF
+	# Even with skip=keyboard, gis_keyboard_page_skip() unconditionally writes
+	# ('xkb', 'us') first into the OOBE user dconf DB, which copy-worker then
+	# copies to the new user's ~/.config/dconf/user. Lock input-sources ONLY in
+	# the gnome-initial-setup profile so real user sessions remain unlocked.
+	cat > /etc/dconf/profile/gnome-initial-setup <<'EOF'
+user-db:user
+file-db:/usr/share/gnome-initial-setup/initial-setup-dconf-defaults
+system-db:gis-tyc4a
+EOF
+	cat > /etc/dconf/db/gis-tyc4a.d/00-input-sources <<'EOF'
+[org/gnome/desktop/input-sources]
+sources=[('ibus', 'libpinyin'), ('xkb', 'us')]
+current=uint32 0
+EOF
+	cat > /etc/dconf/db/gis-tyc4a.d/locks/input-sources <<'EOF'
+/org/gnome/desktop/input-sources/sources
+/org/gnome/desktop/input-sources/current
 EOF
 	cat > /etc/dconf/db/local.d/01-tyc4a-desktop <<'EOF'
 [org/gnome/desktop/input-sources]
@@ -306,7 +327,12 @@ click-action='minimize'
 download-updates=false
 download-updates-notify=false
 EOF
-	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-desktop
+	chmod 644 \
+		/etc/dconf/profile/user \
+		/etc/dconf/profile/gnome-initial-setup \
+		/etc/dconf/db/gis-tyc4a.d/00-input-sources \
+		/etc/dconf/db/gis-tyc4a.d/locks/input-sources \
+		/etc/dconf/db/local.d/01-tyc4a-desktop
 	dconf update
 
 	# Use native GNOME Initial Setup (via GDM3) instead of Armbian's minimal
