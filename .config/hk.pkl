@@ -1,0 +1,75 @@
+amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Builtins.pkl"
+
+profiles = List("docs", "code", "security")
+terminal_progress = false
+display_skip_reasons = List()
+
+steps {
+  ["autocorrect"] {
+    profiles = List("docs")
+    glob = List("**/*.md")
+    check = "autocorrect --config .config/autocorrectrc --lint {{files}}"
+    fix = "autocorrect --config .config/autocorrectrc --fix {{files}}"
+  }
+
+  ["rumdl"] {
+    profiles = List("docs")
+    depends = "autocorrect"
+    glob = List("**/*.md")
+    check = "rumdl check --config .config/rumdl.toml {{files}}"
+    fix = "rumdl check --config .config/rumdl.toml --fix {{files}}"
+  }
+
+  ["lychee"] {
+    profiles = List("docs", "!fmt")
+    depends = "rumdl"
+    glob = List("**/*.md")
+    check = "lychee --config .config/lychee.toml --offline {{files}}"
+  }
+
+  ["typos"] = (Builtins.typos) {
+    profiles = List("docs", "!fmt")
+    depends = "rumdl"
+    exclude = List("CHANGELOG.md", "armbian/patches/*.patch", "firmware/**", "recovery/**")
+  }
+
+  ["shellcheck"] {
+    profiles = List("code", "!fmt")
+    glob = List("scripts/*.sh", "armbian/overlay/*.sh", "armbian/overlay/rootfs/usr/local/bin/*.sh")
+    check = "shellcheck -x {{files}}"
+  }
+
+  ["bash_syntax"] {
+    profiles = List("code", "!fmt")
+    glob = List("scripts/*.sh", "armbian/board/*.conf", "armbian/overlay/customize-image.sh", "armbian/overlay/inject-vendor-storage.sh")
+    check = "bash -n {{files}}"
+  }
+
+  ["zizmor"] {
+    profiles = List("security", "!fmt")
+    glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+    check = "zizmor --offline --quiet {{files}}"
+  }
+
+  ["jactionlint"] {
+    profiles = List("security", "!fmt")
+    glob = List(".github/workflows/*.yml", ".github/workflows/*.yaml")
+    check = "jactionlint {{files}}"
+  }
+
+  ["mise_lock"] {
+    profiles = List("code")
+    glob = List("mise.toml")
+    fix = "mise lock"
+    stage = List("mise.lock")
+  }
+}
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["conventional_commit"] = Builtins.check_conventional_commit
+    }
+  }
+}

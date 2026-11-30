@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: Scheduled Security
+
+on:
+  schedule:
+    - cron: "30 23 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scheduled-security
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    name: Workflow Security Audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # Upload workflow audit SARIF
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1

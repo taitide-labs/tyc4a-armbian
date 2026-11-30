@@ -14,3 +14,7 @@ armbian/cache/
 
 # rkdeveloptool runtime logs
 /log/
+
+# Local lint/tool caches
+.rumdl_cache/
+
