@@ -260,6 +260,20 @@ if [ "${BUILD_DESKTOP}" = "yes" ]; then
 		"${ROOTFS_SRC}/etc/gnome-initial-setup/vendor.conf" \
 		/etc/gnome-initial-setup/vendor.conf
 
+	# Remove Armbian's forced Firefox homepage/bookmarks policy so Firefox uses
+	# its clean stock start page.
+	rm -f /etc/firefox-esr/policies/policies.json
+
+	# Disable gnome-software background autostart daemon (~200MB RAM + continuous
+	# PackageKit resolve CPU on 4xA55); Software Center still works on demand.
+	if [ -f /etc/xdg/autostart/org.gnome.Software.desktop ]; then
+		if grep -q '^Hidden=' /etc/xdg/autostart/org.gnome.Software.desktop; then
+			sed -i 's/^Hidden=.*/Hidden=true/' /etc/xdg/autostart/org.gnome.Software.desktop
+		else
+			printf 'Hidden=true\n' >> /etc/xdg/autostart/org.gnome.Software.desktop
+		fi
+	fi
+
 	log "Configuring system-wide dconf desktop defaults..."
 	install -d -m 755 -o root -g root /etc/dconf/profile /etc/dconf/db/local.d
 	rm -f /etc/dconf/db/local.d/01-tyc4a-input
@@ -287,6 +301,10 @@ enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ubuntu-appindicators@ubunt
 dock-position='BOTTOM'
 dock-fixed=true
 click-action='minimize'
+
+[org/gnome/software]
+download-updates=false
+download-updates-notify=false
 EOF
 	chmod 644 /etc/dconf/profile/user /etc/dconf/db/local.d/01-tyc4a-desktop
 	dconf update
