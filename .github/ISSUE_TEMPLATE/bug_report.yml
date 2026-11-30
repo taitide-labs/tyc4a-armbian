@@ -1,0 +1,26 @@
+name: Bug 反馈
+description: 报告镜像启动、硬件驱动或构建脚本异常
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 清晰描述实际现象与预期行为（如显示、Wi-Fi/蓝牙、Type-C 供电、音频等）。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 提供最小可复现步骤或构建命令。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 镜像与设备信息
+      description: 说明使用的 Release 版本（基础版 / GNOME 桌面版）以及硬件批次信息；如可进入系统，请附带 `uname -a` 与相关 `dmesg` 关键日志。
+    validations:
+      required: false

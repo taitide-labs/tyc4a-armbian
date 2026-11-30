@@ -52,9 +52,23 @@ tyc4a-armbian/
 
 `local/` 目录已加入 `.gitignore`，用于存放本机备份或可选本地构建配置，不纳入版本控制；公开发行构建默认不注入 `local/secrets/` 中的任何私钥或 Wi-Fi 凭据。
 
+## 获取预构建镜像
+
+可在 GitHub [Releases](https://github.com/taitide-labs/tyc4a-armbian/releases) 页面直接下载由 GitHub Actions 原生 ARM64 环境自动构建的两个版本镜像：
+
+- `Armbian_*_Tyc4a_trixie_vendor_*_gnome_desktop.img.zst`：GNOME 48 中文桌面版（开箱即用，含 Firefox ESR + Rockchip MPP 硬件解码）
+- `Armbian_*_Tyc4a_trixie_vendor_*.img.zst`：基础命令行版（无桌面）
+
+所有正式发布的镜像均附带 `SHA256SUMS.txt` 与 GitHub SLSA Build Provenance 溯源签名，下载后可执行以下命令校验完整性与构建来源：
+
+```bash
+sha256sum -c SHA256SUMS.txt --ignore-missing
+gh attestation verify <Armbian_*.img.zst> --repo taitide-labs/tyc4a-armbian
+```
+
 ## 构建镜像
 
-[build-armbian.sh](scripts/build-armbian.sh) 通过 macOS 上的 OrbStack Linux 虚拟机（Ubuntu 24.04 ARM64）将板级配置与固件同步至上游 `armbian/build/userpatches/` 并执行构建。
+[build-armbian.sh](scripts/build-armbian.sh) 支持在 **Ubuntu 24.04 Linux 原生环境**（`--native`，Linux 宿主机默认启用）或 **macOS 上的 OrbStack ARM64 Linux 虚拟机**中将板级配置与固件同步至上游 `armbian/build/userpatches/` 并执行构建。
 
 ### 1. 基础镜像（无桌面）
 
@@ -133,3 +147,12 @@ rkdeveloptool rd
 ```
 
 关于镜像定制钩子与覆盖层文件的详细说明，请参阅 [armbian/overlay/README.md](armbian/overlay/README.md)。
+
+## 贡献与安全
+
+请参阅 [贡献指南](CONTRIBUTING.md) 与 [安全政策](SECURITY.md)。
+
+## 许可证
+
+- 本仓库中的板级配置、构建脚本、覆盖层脚本与内核补丁采用 [GPL-2.0-or-later](LICENSE) 协议开源；设备树 [rk3568-tyc4a.dts](armbian/dts/rk3568-tyc4a.dts) 采用 `GPL-2.0+ OR MIT` 双重许可。
+- [firmware/](firmware/) 中的无线/蓝牙固件与 [recovery/](recovery/) 中的 Maskrom 引导 Loader 为硬件厂商可再分发二进制固件（redistributable vendor blobs），受其各自原始固件许可条款约束。
